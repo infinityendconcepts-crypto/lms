@@ -141,6 +141,24 @@ server and shares nothing.
 The benchmark is a decision-support tool. It is not a grade, a diagnosis or an automatic decision
 about a learner.
 
+## Video meetings (Zoom & Microsoft Teams)
+
+Workspace admins add provider credentials under **Settings → Meetings**. Teachers can then open
+**Meetings** in the workspace sidebar to create real Zoom or Microsoft Teams meetings, see their
+join/host links and attach a meeting to a lesson. When a meeting is attached to a lesson, that
+lesson's meeting URL is updated so learners join from their course page. Removing the meeting
+clears the lesson link and cancels the provider meeting where possible.
+
+- **Zoom** — create a Server-to-Server OAuth app with meeting write scopes. Store its account ID,
+  client ID, client secret and an optional host user ID (`me` uses the account owner).
+- **Microsoft Teams** — register an Entra app with the `OnlineMeetings.ReadWrite.All` application
+  permission, grant admin consent and create an application access policy for the organiser. Store
+  the directory tenant ID, application ID, client secret and the organiser's user object ID or UPN.
+
+Secrets are encrypted with AES-256-GCM, shown only as a masked hint and decrypted only for an API
+call. **Test connection** verifies credentials without creating a meeting. Meeting times are entered
+in UTC.
+
 ## Course structure, budget and coding pads
 
 Open a course from **Courses** and use the tabs:

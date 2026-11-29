@@ -16,6 +16,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Video,
   Zap,
 } from "lucide-react";
 import { db } from "@/lib/db";
@@ -34,6 +35,10 @@ import {
   setDefaultAiProviderAction,
   testAiProviderAction,
 } from "@/lib/actions/ai";
+import {
+  saveMeetingIntegrationAction,
+  testMeetingIntegrationAction,
+} from "@/lib/actions/meetings";
 import { providerLabel } from "@/lib/ai/catalog";
 import { hasDedicatedAiSecret } from "@/lib/ai/crypto";
 import { listEnvProviders } from "@/lib/ai/providers";
@@ -47,8 +52,150 @@ import { isSmtpConfiguredAsync } from "@/lib/email";
 import { parseWorkspaceSmtp } from "@/lib/tenant-settings";
 import { CURRENCIES, CURRENCY_LABELS, currencyFor } from "@/lib/plans";
 import { formatDate, timeAgo } from "@/lib/utils";
+import type { MeetingIntegration } from "@prisma/client";
+import { MEETING_PROVIDERS, type MeetingProvider } from "@/lib/meeting-integrations";
 
 export const metadata = { title: "Settings" };
+
+function MeetingIntegrationCard({
+  provider,
+  label,
+  integration,
+}: {
+  provider: MeetingProvider;
+  label: string;
+  integration: MeetingIntegration | null;
+}) {
+  const isTeams = provider === "TEAMS";
+  return (
+    <div className="card-pad">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Video className="size-4 text-slate-400" /> {label}
+          </h2>
+          <p className="mt-1 max-w-xl text-[11px] leading-5 text-slate-500">
+            {isTeams
+              ? "Register an Entra app with OnlineMeetings.ReadWrite.All, grant admin consent, and create an application access policy for the organiser."
+              : "Create a Zoom Server-to-Server OAuth app with meeting write scopes. Use “me” as the host user for the account owner."}
+          </p>
+        </div>
+        <Badge tone={integration?.enabled ? "green" : "slate"}>
+          {integration?.enabled ? "Enabled" : "Not enabled"}
+        </Badge>
+      </div>
+
+      <form
+        action={saveMeetingIntegrationAction}
+        className="mt-5 grid gap-4 sm:grid-cols-2"
+      >
+        <input type="hidden" name="provider" value={provider} />
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 sm:col-span-2">
+          <input
+            name="enabled"
+            type="checkbox"
+            defaultChecked={integration?.enabled ?? false}
+            className="size-4 rounded border-slate-300 accent-brand-600"
+          />
+          Allow this workspace to create {label} meetings
+        </label>
+
+        <div>
+          <label className="label" htmlFor={`${provider}-account`}>
+            {isTeams ? "Directory (tenant) ID" : "Zoom account ID"}
+          </label>
+          <input
+            id={`${provider}-account`}
+            name="accountId"
+            defaultValue={integration?.accountId ?? ""}
+            placeholder={isTeams ? "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" : "ABcdEFghIJklMNopQrStUv"}
+            className="input"
+            autoComplete="off"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${provider}-client`}>
+            {isTeams ? "Application (client) ID" : "Zoom client ID"}
+          </label>
+          <input
+            id={`${provider}-client`}
+            name="clientId"
+            defaultValue={integration?.clientId ?? ""}
+            className="input"
+            autoComplete="off"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${provider}-secret`}>
+            {isTeams ? "Client secret" : "Zoom client secret"}
+          </label>
+          <input
+            id={`${provider}-secret`}
+            name="clientSecret"
+            type="password"
+            placeholder={
+              integration?.clientSecretHint
+                ? `Stored: ${integration.clientSecretHint}`
+                : "Leave blank to keep current"
+            }
+            className="input"
+            autoComplete="new-password"
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor={`${provider}-user`}>
+            {isTeams ? "Organiser user object ID or UPN" : "Host user ID"}
+          </label>
+          <input
+            id={`${provider}-user`}
+            name="userId"
+            defaultValue={integration?.userId ?? ""}
+            placeholder={isTeams ? "user@example.com" : "me"}
+            className="input"
+            autoComplete="off"
+          />
+          <p className="mt-1 text-[10px] text-slate-400">
+            {isTeams
+              ? "Meetings are created on behalf of this user. An application access policy is required."
+              : "Use “me” for the account owner, or a specific Zoom user ID."}
+          </p>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-medium text-slate-700 sm:col-span-2">
+          <input name="clearSecret" type="checkbox" className="size-4 accent-brand-600" />
+          Clear stored secret
+        </label>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 sm:col-span-2">
+          <p className="text-[10px] text-slate-400">
+            Secrets are encrypted at rest and never shown again.
+          </p>
+          <SubmitButton className="btn-sm" pendingText="Saving…">
+            Save {label} settings
+          </SubmitButton>
+        </div>
+      </form>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3">
+        <div className="text-[10px] text-slate-500">
+          {integration?.lastError ? (
+            <span className="text-rose-600">{integration.lastError}</span>
+          ) : integration?.lastCheckedAt ? (
+            `Last verified ${timeAgo(integration.lastCheckedAt)}`
+          ) : (
+            "Not tested yet"
+          )}
+        </div>
+        <form action={testMeetingIntegrationAction}>
+          <input type="hidden" name="provider" value={provider} />
+          <SubmitButton variant="secondary" className="btn-sm" pendingText="Testing…">
+            Test connection
+          </SubmitButton>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 export default async function SettingsPage({
   searchParams,
@@ -61,6 +208,7 @@ export default async function SettingsPage({
     removed?: string;
     tested?: string;
     emailTested?: string;
+    meetingTested?: string;
     providerRemoved?: string;
   }>;
 }) {
@@ -68,13 +216,11 @@ export default async function SettingsPage({
   const ctx = await requireTenant();
   const admin = canAdmin(ctx.role);
   const teacher = canTeach(ctx.role);
-  const tab =
-    sp.tab === "staff" || sp.tab === "members" || sp.tab === "inbox" || sp.tab === "ai" || sp.tab === "email"
-      ? sp.tab
-      : "workspace";
+  const adminTabs = ["staff", "members", "inbox", "email", "ai", "meetings"];
+  const tab = adminTabs.includes(sp.tab ?? "") ? (sp.tab as string) : "workspace";
   const workspaceSmtp = parseWorkspaceSmtp(ctx.tenant.settings);
   const platformSmtpReady = await isSmtpConfiguredAsync();
-  if ((tab === "staff" || tab === "members" || tab === "inbox" || tab === "ai" || tab === "email") && !admin) {
+  if (tab !== "workspace" && !admin) {
     // Students and teachers can still see the workspace tab.
     return (
       <div>
@@ -112,7 +258,7 @@ export default async function SettingsPage({
     );
   }
 
-  const [memberships, invitations, outbox, planState, aiConfigs] = await Promise.all([
+  const [memberships, invitations, outbox, planState, aiConfigs, meetingIntegrations] = await Promise.all([
     db.membership.findMany({
       where: { tenantId: ctx.tenant.id },
       include: { user: true },
@@ -136,6 +282,12 @@ export default async function SettingsPage({
           orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
         })
       : Promise.resolve([]),
+    admin
+      ? db.meetingIntegration.findMany({
+          where: { tenantId: ctx.tenant.id },
+          orderBy: { createdAt: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
   const envProviders = admin ? listEnvProviders() : [];
   const configuredEnv = envProviders.filter((provider) => provider.configured);
@@ -154,8 +306,10 @@ export default async function SettingsPage({
         ? { tone: "ok" as const, message: "Member removed from this workspace." }
         : sp.emailTested
           ? { tone: "ok" as const, message: "Test email sent. Check your inbox or the email outbox." }
-          : sp.tested
-            ? { tone: "ok" as const, message: "Connection successful — the model replied. Run a benchmark to see its analysis." }
+          : sp.meetingTested
+            ? { tone: "ok" as const, message: sp.meetingTested }
+            : sp.tested
+              ? { tone: "ok" as const, message: "Connection successful — the model replied. Run a benchmark to see its analysis." }
           : sp.providerRemoved
             ? { tone: "ok" as const, message: "AI model removed from this workspace." }
             : sp.saved
@@ -218,6 +372,11 @@ export default async function SettingsPage({
                   href: "/dashboard/settings?tab=ai",
                   label: "AI models",
                   count: aiConfigs.length,
+                },
+                {
+                  href: "/dashboard/settings?tab=meetings",
+                  label: "Meetings",
+                  count: meetingIntegrations.filter((integration) => integration.enabled).length,
                 },
               ]
             : []),
@@ -594,6 +753,39 @@ export default async function SettingsPage({
                 </SubmitButton>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {tab === "meetings" && admin && (
+        <div className="space-y-5">
+          <div className="card-pad flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Video className="size-4 text-slate-400" /> Meeting integrations
+              </h2>
+              <p className="mt-1 max-w-2xl text-[11px] leading-5 text-slate-500">
+                Add the API keys and secrets for Zoom and Microsoft Teams here. Credentials stay
+                inside this workspace and are encrypted at rest. Once enabled, teachers can create
+                real meetings from the workspace Meetings page.
+              </p>
+            </div>
+            <Link href="/dashboard/meetings" className="btn-secondary btn-sm">
+              Open Meetings <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-2">
+            {MEETING_PROVIDERS.map((provider) => (
+              <MeetingIntegrationCard
+                key={provider.id}
+                provider={provider.id}
+                label={provider.label}
+                integration={
+                  meetingIntegrations.find((row) => row.provider === provider.id) ?? null
+                }
+              />
+            ))}
           </div>
         </div>
       )}

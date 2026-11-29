@@ -66,6 +66,7 @@ model User {
   delegationsFrom           PlatformDelegation[]   @relation("PlatformDelegationFrom")
   delegationsTo             PlatformDelegation[]   @relation("PlatformDelegationTo")
   delegationsMade           PlatformDelegation[]   @relation("PlatformDelegationCreator")
+  workspaceMeetingsCreated  WorkspaceMeeting[]     @relation("WorkspaceMeetingCreator")
 }
 
 model Session {
@@ -162,6 +163,59 @@ model Tenant {
   supportTickets     SupportTicket[]
   payments           Payment[]
   invoices           Invoice[]
+  meetingIntegrations MeetingIntegration[]
+  workspaceMeetings   WorkspaceMeeting[]
+}
+
+// Encrypted provider credentials for workspace video meetings. Secrets are
+// stored as ciphertext and only decrypted when an API call is actually made.
+model MeetingIntegration {
+  id              String    @id @default(cuid())
+  tenantId        String
+  provider        String // ZOOM | TEAMS
+  enabled         Boolean   @default(false)
+  accountId       String? // Zoom account ID or Microsoft Entra tenant ID
+  clientId        String? // Zoom client ID or Microsoft application (client) ID
+  clientSecretEnc String?
+  clientSecretHint String?
+  userId          String? // Zoom user ID ("me" allowed) or Microsoft user object ID / UPN
+  lastCheckedAt   DateTime?
+  lastError       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+}
+
+// Provider-created meetings. Attaching one to a lesson also updates the
+// lesson's meeting URL so learners see the same join link in their course.
+model WorkspaceMeeting {
+  id          String    @id @default(cuid())
+  tenantId    String
+  provider    String // ZOOM | TEAMS
+  title       String
+  startsAt    DateTime?
+  durationMin Int       @default(60)
+  joinUrl     String
+  hostUrl     String?
+  externalId  String?
+  lessonId    String?
+  courseId    String?
+  createdById String?
+  status      String    @default("ACTIVE") // ACTIVE | CANCELLED
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lesson    Lesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  course    Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("WorkspaceMeetingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, startsAt])
+  @@index([tenantId, status])
 }
 
 model Membership {
@@ -374,6 +428,7 @@ model Course {
   codePads           CodePad[]
   eligibilityChecks  CourseEligibility[]
   planTasks          CoursePlanTask[]
+  workspaceMeetings  WorkspaceMeeting[]
 
   @@index([tenantId, status])
 }
@@ -403,6 +458,7 @@ model Lesson {
   attachments        Attachment[]
   completions        LessonCompletion[]
   attendanceSessions AttendanceSession[]
+  workspaceMeetings  WorkspaceMeeting[]
 
   @@index([courseId, order])
   @@index([stageId])

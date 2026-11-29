@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   UserCog,
   Users,
+  Video,
   Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -136,6 +137,9 @@ export function SidebarNav({
   groups.push({
     label: "Workspace",
     items: [
+      ...(teacher
+        ? [{ href: "/dashboard/meetings", label: "Meetings", icon: Video }]
+        : []),
       ...(monitor
         ? []
         : [{ href: "/dashboard/support", label: "Support", icon: LifeBuoy }]),
