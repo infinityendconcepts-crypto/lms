@@ -172,14 +172,18 @@ The success-outlook chart reuses the local explainable benchmark, so it works wi
 
 ## Platform admin workspaces
 
-Sign in with the one-click **Platform admin** demo button and open `/admin`. The control plane can:
+Sign in with the one-click **Platform admin** demo button and open `/admin`. The platform admin
+area has a persistent side menu with **Overview**, **Logs** and links into the control plane.
 
-- Create a workspace with a name, optional slug, type, plan, status and optional existing owner.
-- Edit a workspace's name, slug, type, brand color and headline.
-- Manage subscription plan, status, seat override, renewal date and cancellation-at-period-end.
-- Extend trials, suspend/restore workspaces, toggle super-admin access and review audit events.
+- **Overview** (`/admin/dashboard`) shows workspace, people, learning and revenue metrics, plan mix,
+  workspace owners and current operational warnings.
+- **Logs** (`/admin/logs`) combines persisted errors/warnings, audit events, email activity and
+  workspace health alerts, with level/source filters and search.
+- The control plane (`/admin`) creates workspaces, edits details and subscriptions, extends trials,
+  suspends/restores access, manages plans/promotions and toggles super-admin access.
 
-All admin mutations are audited and require a super-admin session.
+All admin mutations are audited and require a super-admin session. Operational errors and warnings
+are persisted to `SystemLog` so they can be reviewed after the fact.
 
 ## Learner profiles and qualification checks
 

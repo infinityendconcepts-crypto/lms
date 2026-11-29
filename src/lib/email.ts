@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/lib/db";
 import { decryptSecret } from "@/lib/ai/crypto";
+import { logError } from "@/lib/log";
 import { parseWorkspaceSmtp } from "@/lib/tenant-settings";
 
 type SmtpConfig = {
@@ -65,6 +66,11 @@ export async function smtpConfigForTenant(
   const pass = custom.passEnc ? decryptSecret(custom.passEnc) ?? undefined : undefined;
   if (!pass && custom.passEnc) {
     console.error("[email] Could not decrypt workspace SMTP password; using default credentials");
+    await logError(
+      "Could not decrypt workspace SMTP password",
+      { host: custom.host, fallback: "platform default credentials" },
+      tenantId
+    );
   }
 
   return {
@@ -153,6 +159,11 @@ export async function sendEmail(input: {
       return { ...message, sentAt: new Date() };
     } catch (error) {
       console.error(`[email] Failed to send ${input.kind ?? "GENERAL"} to ${input.to}`, error);
+      await logError(
+        `Failed to send ${input.kind ?? "GENERAL"} email`,
+        { to: input.to, subject: input.subject, error: String(error) },
+        input.tenantId
+      );
       return message;
     }
   }

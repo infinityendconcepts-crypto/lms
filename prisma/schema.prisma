@@ -264,6 +264,24 @@ model AuditLog {
   @@index([tenantId, createdAt])
 }
 
+/**
+ * Platform-visible operational log. Errors and warnings are written here in
+ * addition to the server console so admins can review them in the app.
+ */
+model SystemLog {
+  id        String   @id @default(cuid())
+  level     String   @default("INFO") // ERROR | WARN | INFO | DEBUG
+  source    String   @default("system")
+  message   String
+  detail    String?
+  tenantId  String?
+  createdAt DateTime @default(now())
+
+  @@index([level, createdAt])
+  @@index([source, createdAt])
+  @@index([tenantId, createdAt])
+}
+
 // ─────────────────────────────────────────────────────────────
 // Catalog & content
 // ─────────────────────────────────────────────────────────────

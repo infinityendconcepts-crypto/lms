@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { logError } from "@/lib/log";
 
 export async function audit(input: {
   tenantId?: string | null;
@@ -18,5 +19,12 @@ export async function audit(input: {
         meta: JSON.stringify(input.meta ?? {}),
       },
     })
-    .catch((err) => console.error("audit failed", err));
+    .catch(async (err) => {
+      console.error("audit failed", err);
+      await logError(
+        "Failed to write audit event",
+        { action: input.action, error: String(err) },
+        input.tenantId
+      );
+    });
 }

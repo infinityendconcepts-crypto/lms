@@ -35,7 +35,6 @@ import {
   updateWorkspaceAction,
 } from "@/lib/actions/admin";
 import { Avatar, Badge, Stat, StatusBadge } from "@/components/ui";
-import { Logo } from "@/components/Logo";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
 import { WorkspaceLogoUpload } from "@/components/WorkspaceLogoUpload";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -135,27 +134,7 @@ export default async function AdminPage({
   ).length;
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900 text-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Logo size="sm" inverted />
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/70">
-              Platform admin
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link href="/dashboard" className="btn-ghost btn-sm text-white/80 hover:bg-white/10 hover:text-white">
-              Back to app
-            </Link>
-            <span className="hidden items-center gap-2 rounded-full bg-white/10 px-2.5 py-1 text-[11px] sm:flex">
-              <Avatar name={session.user.name} size="sm" /> {session.user.email}
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-10">
+    <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:py-4">
         <div className="mb-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-600">
             Control plane
@@ -236,7 +215,7 @@ export default async function AdminPage({
           </div>
         </div>
 
-        <section className="mt-6">
+        <section id="workspaces" className="mt-6 scroll-mt-24">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -670,7 +649,7 @@ export default async function AdminPage({
           </div>
         </section>
 
-        <section className="mt-6">
+        <section id="plans" className="mt-6 scroll-mt-24">
           <div className="mb-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Tag className="size-4 text-brand-500" /> Plans & promotions
@@ -1017,7 +996,7 @@ export default async function AdminPage({
         </section>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-2">
-          <section className="card overflow-hidden">
+          <section id="people" className="card scroll-mt-24 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
               <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <Users className="size-3.5" /> Newest people
@@ -1081,7 +1060,7 @@ export default async function AdminPage({
           </section>
         </div>
 
-        <section className="card mt-5 overflow-hidden">
+        <section id="outbox" className="card mt-5 scroll-mt-24 overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
             <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
               <Mail className="size-3.5" /> Email outbox
@@ -1110,10 +1089,9 @@ export default async function AdminPage({
           )}
         </section>
 
-        <p className="mt-8 text-center text-[11px] text-slate-400">
-          Signed in as {session.user.email} · super admin
-        </p>
-      </main>
+      <p className="mt-8 text-center text-[11px] text-slate-400">
+        Signed in as {session.user.email} · super admin
+      </p>
     </div>
   );
 }
