@@ -49,7 +49,7 @@ export default async function AdminSupportPage({
         assignedTo: { select: { name: true, email: true } },
         messages: {
           orderBy: { createdAt: "asc" },
-          include: { author: { select: { name: true, isSuperAdmin: true } } },
+          include: { author: { select: { name: true } } },
         },
       },
     }),
@@ -175,7 +175,7 @@ export default async function AdminSupportPage({
                       className={`rounded-2xl px-4 py-3 ${
                         message.internal
                           ? "border border-amber-200 bg-amber-50"
-                          : message.author.isSuperAdmin
+                          : message.authorId !== selected.requesterId
                             ? "bg-brand-50/70"
                             : "bg-slate-50"
                       }`}
@@ -184,7 +184,7 @@ export default async function AdminSupportPage({
                         <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
                           {message.internal ? (
                             <LockKeyhole className="size-3.5 text-amber-600" />
-                          ) : message.author.isSuperAdmin ? (
+                          ) : message.authorId !== selected.requesterId ? (
                             <ShieldCheck className="size-3.5 text-brand-500" />
                           ) : (
                             <MessageSquare className="size-3.5" />

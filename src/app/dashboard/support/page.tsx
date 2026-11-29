@@ -52,7 +52,7 @@ export default async function SupportPage({
       assignedTo: { select: { name: true } },
       messages: {
         orderBy: { createdAt: "asc" },
-        include: { author: { select: { name: true, isSuperAdmin: true } } },
+        include: { author: { select: { name: true } } },
       },
     },
   });
@@ -239,7 +239,7 @@ export default async function SupportPage({
                 {selected.messages
                   .filter((message) => !message.internal)
                   .map((message) => {
-                    const fromPlatform = message.author.isSuperAdmin;
+                    const fromPlatform = message.authorId !== selected.requesterId;
                     return (
                       <li
                         key={message.id}
