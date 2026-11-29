@@ -1,7 +1,10 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/lib/db";
+import { decryptSecret } from "@/lib/ai/crypto";
+import { parseWorkspaceSmtp } from "@/lib/tenant-settings";
 
 type SmtpConfig = {
   host: string;
@@ -10,11 +13,11 @@ type SmtpConfig = {
   user?: string;
   pass?: string;
   from: string;
+  replyTo?: string;
 };
 
-let transporter: Transporter | null | undefined;
-
-function smtpConfig(): SmtpConfig | null {
+/** Platform-wide defaults from environment variables. */
+function envSmtpConfig(): SmtpConfig | null {
   const host = process.env.SMTP_HOST?.trim();
   const from = process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim();
   if (!host || !from) return null;
@@ -31,33 +34,90 @@ function smtpConfig(): SmtpConfig | null {
     user: user || undefined,
     pass: pass || undefined,
     from,
+    replyTo: process.env.SMTP_REPLY_TO?.trim() || undefined,
   };
 }
 
-function getTransporter() {
-  if (transporter !== undefined) return transporter;
-  const cfg = smtpConfig();
-  if (!cfg) {
-    transporter = null;
-    return transporter;
+/**
+ * Workspace settings override the platform defaults. A workspace can override
+ * just the From/Reply-To addresses while keeping the global transport, or set
+ * a complete custom SMTP server. With neither configured, email stays in the
+ * in-app outbox.
+ */
+export async function smtpConfigForTenant(
+  tenantId?: string | null
+): Promise<SmtpConfig | null> {
+  const defaults = envSmtpConfig();
+  if (!tenantId) return defaults;
+
+  const tenant = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: { settings: true },
+  });
+  const custom = parseWorkspaceSmtp(tenant?.settings);
+  if (!custom) return defaults;
+
+  const host = custom.host || defaults?.host;
+  const from = custom.from || defaults?.from;
+  if (!host || !from) return null;
+
+  const port = custom.port ?? defaults?.port ?? 587;
+  const pass = custom.passEnc ? decryptSecret(custom.passEnc) ?? undefined : undefined;
+  if (!pass && custom.passEnc) {
+    console.error("[email] Could not decrypt workspace SMTP password; using default credentials");
   }
-  transporter = nodemailer.createTransport({
+
+  return {
+    host,
+    port,
+    secure: custom.secure ?? defaults?.secure ?? port === 465,
+    user: custom.user || defaults?.user,
+    pass: pass || defaults?.pass,
+    from,
+    replyTo: custom.replyTo || defaults?.replyTo,
+  };
+}
+
+const transporterCache = new Map<string, Transporter>();
+
+function transporterKey(cfg: SmtpConfig) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        user: cfg.user,
+        pass: cfg.pass,
+        from: cfg.from,
+        replyTo: cfg.replyTo,
+      })
+    )
+    .digest("hex");
+}
+
+function getTransporter(cfg: SmtpConfig) {
+  const key = transporterKey(cfg);
+  const cached = transporterCache.get(key);
+  if (cached) return cached;
+  const transporter = nodemailer.createTransport({
     host: cfg.host,
     port: cfg.port,
     secure: cfg.secure,
     auth: cfg.user ? { user: cfg.user, pass: cfg.pass ?? "" } : undefined,
   });
+  transporterCache.set(key, transporter);
   return transporter;
 }
 
 export function isSmtpConfigured() {
-  return smtpConfig() !== null;
+  return envSmtpConfig() !== null;
 }
 
 /**
- * Persists every email to the in-app outbox and sends it via SMTP when
- * SMTP_HOST/SMTP_FROM are configured. Without SMTP, messages remain in the
- * outbox for local/dev testing.
+ * Persists every email to the in-app outbox and sends it via the workspace's
+ * SMTP config when available, otherwise the platform defaults. Without either,
+ * messages remain in the outbox for local/dev testing.
  */
 export async function sendEmail(input: {
   to: string;
@@ -76,15 +136,15 @@ export async function sendEmail(input: {
     },
   });
 
-  const tx = getTransporter();
-  const cfg = smtpConfig();
-  if (tx && cfg) {
+  const cfg = await smtpConfigForTenant(input.tenantId);
+  if (cfg) {
     try {
-      await tx.sendMail({
+      await getTransporter(cfg).sendMail({
         from: cfg.from,
         to: input.to,
         subject: input.subject,
         text: input.body,
+        replyTo: cfg.replyTo,
       });
       await db.emailMessage.update({
         where: { id: message.id },

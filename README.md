@@ -215,7 +215,8 @@ npm run db:studio  # Prisma Studio
 - The datasource uses PostgreSQL for both local development and production.
   All IDs and enums are string-based.
 - Set strong `AUTH_SECRET` and `AI_SECRET` values.
-- Configure a transactional email provider in `src/lib/email.ts`; development writes to the email
-  outbox instead.
+- Configure a transactional email provider with `SMTP_*` env vars, or per workspace under
+  Settings → Email delivery. Workspace settings override the platform defaults and use them
+  as a fallback; without either, email is written to the in-app outbox.
 - Uploaded files live under `storage/uploads` by default. Use object storage and a CDN in
   production.

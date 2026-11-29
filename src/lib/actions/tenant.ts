@@ -11,6 +11,12 @@ import { hashPassword, newToken, tokenHash } from "@/lib/password";
 import { assertSeatAvailable } from "@/lib/usage";
 import { audit } from "@/lib/audit";
 import { appUrl, sendEmail } from "@/lib/email";
+import { encryptSecret } from "@/lib/ai/crypto";
+import {
+  parseWorkspaceSmtp,
+  withWorkspaceSmtp,
+  type WorkspaceSmtpSettings,
+} from "@/lib/tenant-settings";
 import { randomSuffix, slugify } from "@/lib/utils";
 import {
   DEFAULT_CURRENCY,
@@ -86,6 +92,61 @@ export async function updateWorkspaceAction(formData: FormData) {
   await audit({ tenantId: ctx.tenant.id, actorId: ctx.user.id, action: "workspace.updated" });
   revalidatePath("/dashboard", "layout");
   redirect("/dashboard/settings?saved=1");
+}
+
+export async function updateWorkspaceEmailAction(formData: FormData) {
+  const ctx = await requireTenant("ADMIN");
+  const existing = parseWorkspaceSmtp(ctx.tenant.settings);
+
+  const clear = formData.get("clearSmtp") === "on";
+  const host = String(formData.get("smtpHost") ?? "").trim();
+  const portRaw = String(formData.get("smtpPort") ?? "").trim();
+  const port = portRaw ? Number(portRaw) : undefined;
+  if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) {
+    redirect("/dashboard/settings?tab=email&error=Invalid+SMTP+port");
+  }
+  const user = String(formData.get("smtpUser") ?? "").trim();
+  const pass = String(formData.get("smtpPass") ?? "").trim();
+  const from = String(formData.get("smtpFrom") ?? "").trim();
+  const replyTo = String(formData.get("smtpReplyTo") ?? "").trim();
+
+  let smtp: WorkspaceSmtpSettings | null = null;
+  if (!clear) {
+    smtp = {
+      host: host || undefined,
+      port,
+      secure: host ? formData.get("smtpSecure") === "on" : undefined,
+      user: user || undefined,
+      passEnc: pass ? encryptSecret(pass) : existing?.passEnc,
+      from: from || undefined,
+      replyTo: replyTo || undefined,
+    };
+    if (!Object.values(smtp).some((value) => value !== undefined)) smtp = null;
+  }
+
+  await db.tenant.update({
+    where: { id: ctx.tenant.id },
+    data: { settings: withWorkspaceSmtp(ctx.tenant.settings, smtp) },
+  });
+  await audit({ tenantId: ctx.tenant.id, actorId: ctx.user.id, action: "workspace.email_updated" });
+  revalidatePath("/dashboard", "layout");
+  redirect("/dashboard/settings?tab=email&saved=1");
+}
+
+export async function testWorkspaceEmailAction() {
+  const ctx = await requireTenant("ADMIN");
+  await sendEmail({
+    to: ctx.user.email,
+    subject: `Test email from ${ctx.tenant.name}`,
+    body: [
+      `This is a test email for the ${ctx.tenant.name} workspace.`,
+      "",
+      "If it arrived, this workspace's email delivery is working.",
+    ].join("\n"),
+    tenantId: ctx.tenant.id,
+    kind: "TEST",
+  });
+  redirect("/dashboard/settings?tab=email&emailTested=1");
 }
 
 export async function inviteMemberAction(formData: FormData) {

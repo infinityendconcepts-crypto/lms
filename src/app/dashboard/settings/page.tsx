@@ -25,7 +25,9 @@ import {
   inviteMemberAction,
   removeMemberAction,
   revokeInviteAction,
+  testWorkspaceEmailAction,
   updateWorkspaceAction,
+  updateWorkspaceEmailAction,
 } from "@/lib/actions/tenant";
 import {
   deleteAiProviderAction,
@@ -41,6 +43,8 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
 import { WorkspaceLogoUpload } from "@/components/WorkspaceLogoUpload";
 import { getPlanState } from "@/lib/usage";
+import { isSmtpConfigured } from "@/lib/email";
+import { parseWorkspaceSmtp } from "@/lib/tenant-settings";
 import { CURRENCIES, CURRENCY_LABELS, currencyFor } from "@/lib/plans";
 import { formatDate, timeAgo } from "@/lib/utils";
 
@@ -56,6 +60,7 @@ export default async function SettingsPage({
     invited?: string;
     removed?: string;
     tested?: string;
+    emailTested?: string;
     providerRemoved?: string;
   }>;
 }) {
@@ -64,10 +69,12 @@ export default async function SettingsPage({
   const admin = canAdmin(ctx.role);
   const teacher = canTeach(ctx.role);
   const tab =
-    sp.tab === "staff" || sp.tab === "members" || sp.tab === "inbox" || sp.tab === "ai"
+    sp.tab === "staff" || sp.tab === "members" || sp.tab === "inbox" || sp.tab === "ai" || sp.tab === "email"
       ? sp.tab
       : "workspace";
-  if ((tab === "staff" || tab === "members" || tab === "inbox" || tab === "ai") && !admin) {
+  const workspaceSmtp = parseWorkspaceSmtp(ctx.tenant.settings);
+  const platformSmtpReady = isSmtpConfigured();
+  if ((tab === "staff" || tab === "members" || tab === "inbox" || tab === "ai" || tab === "email") && !admin) {
     // Students and teachers can still see the workspace tab.
     return (
       <div>
@@ -145,8 +152,10 @@ export default async function SettingsPage({
       ? { tone: "ok" as const, message: `Invitation sent to ${sp.invited}. Check the email outbox for the join link.` }
       : sp.removed
         ? { tone: "ok" as const, message: "Member removed from this workspace." }
-        : sp.tested
-          ? { tone: "ok" as const, message: "Connection successful — the model replied. Run a benchmark to see its analysis." }
+        : sp.emailTested
+          ? { tone: "ok" as const, message: "Test email sent. Check your inbox or the email outbox." }
+          : sp.tested
+            ? { tone: "ok" as const, message: "Connection successful — the model replied. Run a benchmark to see its analysis." }
           : sp.providerRemoved
             ? { tone: "ok" as const, message: "AI model removed from this workspace." }
             : sp.saved
@@ -200,6 +209,10 @@ export default async function SettingsPage({
                   href: "/dashboard/settings?tab=inbox",
                   label: "Email outbox",
                   count: outbox.length,
+                },
+                {
+                  href: "/dashboard/settings?tab=email",
+                  label: "Email delivery",
                 },
                 {
                   href: "/dashboard/settings?tab=ai",
@@ -418,6 +431,169 @@ export default async function SettingsPage({
                 </ul>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {tab === "email" && admin && (
+        <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+          <form action={updateWorkspaceEmailAction} className="card-pad grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Mail className="size-4 text-slate-400" /> Workspace email delivery
+              </h2>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Leave a field blank to inherit the platform default. Set a host to use a
+                completely custom SMTP server for this workspace.
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="smtp-from">From address</label>
+              <input
+                id="smtp-from"
+                name="smtpFrom"
+                defaultValue={workspaceSmtp?.from ?? ""}
+                placeholder="Nkanyezi LMS <no-reply@example.com>"
+                className="input"
+              />
+              <p className="mt-1 text-[10px] text-slate-400">
+                Shown as the sender on every workspace email.
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="smtp-reply-to">Reply-to</label>
+              <input
+                id="smtp-reply-to"
+                name="smtpReplyTo"
+                defaultValue={workspaceSmtp?.replyTo ?? ""}
+                placeholder="support@example.com"
+                className="input"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="smtp-host">SMTP host</label>
+              <input
+                id="smtp-host"
+                name="smtpHost"
+                defaultValue={workspaceSmtp?.host ?? ""}
+                placeholder="smtp.example.com"
+                className="input"
+              />
+            </div>
+
+            <div>
+              <label className="label" htmlFor="smtp-port">Port</label>
+              <input
+                id="smtp-port"
+                name="smtpPort"
+                type="number"
+                min={1}
+                max={65535}
+                defaultValue={workspaceSmtp?.port ?? ""}
+                placeholder="587"
+                className="input"
+              />
+            </div>
+            <div className="flex items-end pb-3">
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  name="smtpSecure"
+                  type="checkbox"
+                  defaultChecked={workspaceSmtp?.secure ?? false}
+                  className="size-4 rounded border-slate-300 accent-brand-600"
+                />
+                Use TLS (port 465)
+              </label>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="smtp-user">SMTP username</label>
+              <input
+                id="smtp-user"
+                name="smtpUser"
+                defaultValue={workspaceSmtp?.user ?? ""}
+                autoComplete="off"
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="smtp-pass">SMTP password</label>
+              <input
+                id="smtp-pass"
+                name="smtpPass"
+                type="password"
+                placeholder="Leave blank to keep current"
+                autoComplete="new-password"
+                className="input"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 sm:col-span-2">
+              <input
+                name="clearSmtp"
+                type="checkbox"
+                className="size-4 rounded border-slate-300 accent-brand-600"
+              />
+              Remove custom settings and use platform defaults
+            </label>
+
+            <div className="sm:col-span-2 flex items-center justify-between border-t border-slate-100 pt-4">
+              <p className="text-[10px] text-slate-400">
+                Passwords are encrypted at rest and are never shown again.
+              </p>
+              <SubmitButton pendingText="Saving…">Save email settings</SubmitButton>
+            </div>
+          </form>
+
+          <div className="space-y-4">
+            <div className="card-pad">
+              <h3 className="text-xs font-bold text-slate-900">Active delivery</h3>
+              <dl className="mt-3 space-y-2 text-xs">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-400">Mode</dt>
+                  <dd className="font-semibold text-slate-800">
+                    {workspaceSmtp
+                      ? "Workspace custom"
+                      : platformSmtpReady
+                        ? "Platform default"
+                        : "In-app outbox"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-400">Host</dt>
+                  <dd className="truncate font-mono text-slate-800">
+                    {workspaceSmtp?.host ?? (platformSmtpReady ? "Platform default" : "—")}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-400">From</dt>
+                  <dd className="truncate font-semibold text-slate-800">
+                    {workspaceSmtp?.from ?? (platformSmtpReady ? "Platform default" : "—")}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-400">Reply-to</dt>
+                  <dd className="truncate font-mono text-slate-800">{workspaceSmtp?.replyTo ?? "—"}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <form action={testWorkspaceEmailAction}>
+              <div className="card-pad">
+                <h3 className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                  <Sparkles className="size-3.5 text-slate-400" /> Send a test
+                </h3>
+                <p className="mt-2 text-[11px] text-slate-500">
+                  Sends to {ctx.user.email} using the same settings as notifications and OTP codes.
+                </p>
+                <SubmitButton variant="secondary" className="btn-sm mt-3" pendingText="Sending…">
+                  Send test email
+                </SubmitButton>
+              </div>
+            </form>
           </div>
         </div>
       )}
