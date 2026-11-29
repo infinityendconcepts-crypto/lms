@@ -27,6 +27,7 @@ export async function getAdminOverview() {
     newTenants,
     errorCount,
     warnCount,
+    openTickets,
     recentLogs,
     planCatalog,
   ] = await Promise.all([
@@ -51,6 +52,7 @@ export async function getAdminOverview() {
     db.tenant.count({ where: { createdAt: { gte: since } } }),
     db.systemLog.count({ where: { level: "ERROR" } }),
     db.systemLog.count({ where: { level: "WARN" } }),
+    db.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] } } }),
     db.systemLog.findMany({ orderBy: { createdAt: "desc" }, take: 6 }),
     getPlanCatalog(),
   ]);
@@ -120,6 +122,7 @@ export async function getAdminOverview() {
       pendingGrading,
       errorCount,
       warnCount,
+      openTickets,
     },
     mrr,
     mrrLabel: mrr.map((entry) => entry.display).join(" · ") || formatMoney(0, DEFAULT_CURRENCY, { decimals: 0 }),

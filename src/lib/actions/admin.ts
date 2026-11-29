@@ -45,18 +45,18 @@ export async function createAdminWorkspaceAction(formData: FormData) {
   const currency = currencyFor(String(formData.get("currency") ?? ""));
   const hasCustomSlug = slugRaw.length > 0;
 
-  if (name.length < 2 || name.length > 80) redirect("/admin?error=Workspace+name+must+be+2-80+characters");
-  if (!(planId in PLANS)) redirect("/admin?error=Unknown+plan");
-  if (!isSubscriptionStatus(statusRaw)) redirect("/admin?error=Unknown+subscription+status");
+  if (name.length < 2 || name.length > 80) redirect("/admin/workspaces?error=Workspace+name+must+be+2-80+characters");
+  if (!(planId in PLANS)) redirect("/admin/workspaces?error=Unknown+plan");
+  if (!isSubscriptionStatus(statusRaw)) redirect("/admin/workspaces?error=Unknown+subscription+status");
   if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
-    redirect("/admin?error=Owner+email+is+not+valid");
+    redirect("/admin/workspaces?error=Owner+email+is+not+valid");
   }
 
   const baseSlug = slugify(hasCustomSlug ? slugRaw : name) || "workspace";
   let slug = baseSlug;
   if (hasCustomSlug) {
     if (await db.tenant.findUnique({ where: { slug }, select: { id: true } })) {
-      redirect("/admin?error=That+workspace+slug+is+already+in+use");
+      redirect("/admin/workspaces?error=That+workspace+slug+is+already+in+use");
     }
   } else {
     let unique = false;
@@ -74,7 +74,7 @@ export async function createAdminWorkspaceAction(formData: FormData) {
   const owner = ownerEmail
     ? await db.user.findUnique({ where: { email: ownerEmail }, select: { id: true, email: true } })
     : { id: session.user.id, email: session.user.email };
-  if (!owner) redirect("/admin?error=No+user+found+with+that+owner+email");
+  if (!owner) redirect("/admin/workspaces?error=No+user+found+with+that+owner+email");
 
   const plan = await getPlan(planId);
   const startsAt = nowMs();
@@ -117,8 +117,8 @@ export async function createAdminWorkspaceAction(formData: FormData) {
     target: tenant.id,
     meta: { name: tenant.name, slug, plan: plan.id, status: statusRaw, owner: owner.email },
   });
-  revalidatePath("/admin");
-  redirect(`/admin?saved=Workspace+${encodeURIComponent(name)}+created`);
+  revalidatePath("/admin/workspaces");
+  redirect(`/admin/workspaces?saved=Workspace+${encodeURIComponent(name)}+created`);
 }
 
 export async function updateWorkspaceAction(formData: FormData) {
@@ -136,15 +136,15 @@ export async function updateWorkspaceAction(formData: FormData) {
     where: { id: tenantId },
     select: { id: true, currency: true },
   });
-  if (!tenant) redirect("/admin?error=Workspace+not+found");
+  if (!tenant) redirect("/admin/workspaces?error=Workspace+not+found");
   if (name.length < 2 || name.length > 80 || !slug) {
-    redirect("/admin?error=Name+and+slug+are+required");
+    redirect("/admin/workspaces?error=Name+and+slug+are+required");
   }
   const slugClash = await db.tenant.findFirst({
     where: { slug, id: { not: tenantId } },
     select: { id: true },
   });
-  if (slugClash) redirect("/admin?error=That+workspace+slug+is+already+in+use");
+  if (slugClash) redirect("/admin/workspaces?error=That+workspace+slug+is+already+in+use");
 
   await db.tenant.update({
     where: { id: tenantId },
@@ -160,8 +160,8 @@ export async function updateWorkspaceAction(formData: FormData) {
     target: tenantId,
     meta: { name, slug, kind, currency },
   });
-  revalidatePath("/admin");
-  redirect("/admin?saved=Workspace+details+updated");
+  revalidatePath("/admin/workspaces");
+  redirect("/admin/workspaces?saved=Workspace+details+updated");
 }
 
 export async function updateSubscriptionAction(formData: FormData) {
@@ -169,21 +169,21 @@ export async function updateSubscriptionAction(formData: FormData) {
   const tenantId = String(formData.get("tenantId") ?? "");
   const planId = String(formData.get("plan") ?? "") as PlanId;
   const statusRaw = String(formData.get("status") ?? "ACTIVE");
-  if (!(planId in PLANS)) redirect("/admin?error=Unknown+plan");
-  if (!isSubscriptionStatus(statusRaw)) redirect("/admin?error=Unknown+subscription+status");
+  if (!(planId in PLANS)) redirect("/admin/workspaces?error=Unknown+plan");
+  if (!isSubscriptionStatus(statusRaw)) redirect("/admin/workspaces?error=Unknown+subscription+status");
 
   const tenant = await db.tenant.findUnique({ where: { id: tenantId }, select: { id: true } });
-  if (!tenant) redirect("/admin?error=Workspace+not+found");
+  if (!tenant) redirect("/admin/workspaces?error=Workspace+not+found");
 
   const plan = await getPlan(planId);
   const seatsRaw = String(formData.get("seats") ?? "").trim();
   const seats = seatsRaw ? Math.floor(Number(seatsRaw)) : (plan.seats ?? 999_999);
   if (!Number.isFinite(seats) || seats < 1 || seats > 1_000_000) {
-    redirect("/admin?error=Seats+must+be+between+1+and+1000000");
+    redirect("/admin/workspaces?error=Seats+must+be+between+1+and+1000000");
   }
   const renewsRaw = String(formData.get("renewsOn") ?? "");
   const parsedRenews = parseAdminDate(renewsRaw);
-  if (renewsRaw && !parsedRenews) redirect("/admin?error=Renewal+date+is+not+valid");
+  if (renewsRaw && !parsedRenews) redirect("/admin/workspaces?error=Renewal+date+is+not+valid");
   const cancelAtPeriodEnd = formData.get("cancelAtPeriodEnd") === "on";
 
   await db.subscription.upsert({
@@ -212,15 +212,15 @@ export async function updateSubscriptionAction(formData: FormData) {
     target: tenantId,
     meta: { plan: plan.id, seats, status: statusRaw, cancelAtPeriodEnd },
   });
-  revalidatePath("/admin");
-  redirect("/admin?saved=Subscription+details+updated");
+  revalidatePath("/admin/workspaces");
+  redirect("/admin/workspaces?saved=Subscription+details+updated");
 }
 
 export async function toggleTenantSuspendedAction(formData: FormData) {
   const session = await requireSuperAdmin();
   const tenantId = String(formData.get("tenantId") ?? "");
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
-  if (!tenant) redirect("/admin?error=Workspace+not+found");
+  if (!tenant) redirect("/admin/workspaces?error=Workspace+not+found");
 
   await db.tenant.update({
     where: { id: tenantId },
@@ -233,8 +233,8 @@ export async function toggleTenantSuspendedAction(formData: FormData) {
     target: tenantId,
     meta: { name: tenant.name },
   });
-  revalidatePath("/admin");
-  redirect(`/admin?saved=${tenant.suspended ? "Workspace+restored" : "Workspace+suspended"}`);
+  revalidatePath("/admin/workspaces");
+  redirect(`/admin/workspaces?saved=${tenant.suspended ? "Workspace+restored" : "Workspace+suspended"}`);
 }
 
 export async function updateTenantPlanAction(formData: FormData) {
@@ -242,7 +242,7 @@ export async function updateTenantPlanAction(formData: FormData) {
   const tenantId = String(formData.get("tenantId") ?? "");
   const planId = String(formData.get("plan") ?? "") as PlanId;
   const status = String(formData.get("status") ?? "ACTIVE");
-  if (!(planId in PLANS)) redirect("/admin?error=Unknown+plan");
+  if (!(planId in PLANS)) redirect("/admin/workspaces?error=Unknown+plan");
 
   const plan = await getPlan(planId);
   await db.subscription.upsert({
@@ -267,8 +267,8 @@ export async function updateTenantPlanAction(formData: FormData) {
     target: tenantId,
     meta: { plan: plan.id, status },
   });
-  revalidatePath("/admin");
-  redirect("/admin?saved=Subscription+updated");
+  revalidatePath("/admin/workspaces");
+  redirect("/admin/workspaces?saved=Subscription+updated");
 }
 
 export async function extendTrialAction(formData: FormData) {
@@ -276,7 +276,7 @@ export async function extendTrialAction(formData: FormData) {
   const tenantId = String(formData.get("tenantId") ?? "");
   const days = Number(formData.get("days") ?? 14);
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
-  if (!tenant) redirect("/admin?error=Workspace+not+found");
+  if (!tenant) redirect("/admin/workspaces?error=Workspace+not+found");
 
   const base = tenant.trialEndsAt && tenant.trialEndsAt.getTime() > Date.now() ? tenant.trialEndsAt : new Date();
   const trialEndsAt = new Date(base.getTime() + Math.max(1, days) * 86_400_000);
@@ -292,17 +292,17 @@ export async function extendTrialAction(formData: FormData) {
     target: tenantId,
     meta: { days, trialEndsAt },
   });
-  revalidatePath("/admin");
-  redirect(`/admin?saved=Trial+extended+${days}+days`);
+  revalidatePath("/admin/workspaces");
+  redirect(`/admin/workspaces?saved=Trial+extended+${days}+days`);
 }
 
 export async function toggleSuperAdminAction(formData: FormData) {
   const session = await requireSuperAdmin();
   const userId = String(formData.get("userId") ?? "");
-  if (userId === session.user.id) redirect("/admin?error=You+cannot+change+your+own+super+admin+access");
+  if (userId === session.user.id) redirect("/admin/people?error=You+cannot+change+your+own+super+admin+access");
 
   const user = await db.user.findUnique({ where: { id: userId } });
-  if (!user) redirect("/admin?error=User+not+found");
+  if (!user) redirect("/admin/people?error=User+not+found");
 
   await db.user.update({ where: { id: userId }, data: { isSuperAdmin: !user.isSuperAdmin } });
   await audit({
@@ -311,8 +311,8 @@ export async function toggleSuperAdminAction(formData: FormData) {
     target: userId,
     meta: { email: user.email },
   });
-  revalidatePath("/admin");
-  redirect("/admin?saved=Super+admin+access+updated");
+  revalidatePath("/admin/people");
+  redirect("/admin/people?saved=Super+admin+access+updated");
 }
 
 const PLAN_IDS = Object.keys(PLANS) as PlanId[];
@@ -340,7 +340,7 @@ export async function savePlanDefinitionsAction(formData: FormData) {
   for (const id of PLAN_IDS) {
     const name = String(formData.get(`${id}_name`) ?? "").trim().slice(0, 60);
     const tagline = String(formData.get(`${id}_tagline`) ?? "").trim().slice(0, 240);
-    if (!name || !tagline) redirect("/admin?error=Plan+name+and+tagline+are+required");
+    if (!name || !tagline) redirect("/admin/plans?error=Plan+name+and+tagline+are+required");
 
     const prices: Partial<Record<Currency, number>> = {};
     for (const code of CURRENCIES) {
@@ -348,7 +348,7 @@ export async function savePlanDefinitionsAction(formData: FormData) {
       if (!raw) continue;
       const value = Number(raw);
       if (!Number.isFinite(value) || value < 0 || value > 1_000_000) {
-        redirect(`/admin?error=Invalid+${code}+price+for+${id}`);
+        redirect(`/admin/plans?error=Invalid+${code}+price+for+${id}`);
       }
       prices[code] = value;
     }
@@ -358,7 +358,7 @@ export async function savePlanDefinitionsAction(formData: FormData) {
       .map((line) => line.trim().slice(0, 160))
       .filter(Boolean)
       .slice(0, 12);
-    if (features.length === 0) redirect(`/admin?error=${id}+needs+at+least+one+feature`);
+    if (features.length === 0) redirect(`/admin/plans?error=${id}+needs+at+least+one+feature`);
 
     overrides[id] = {
       name,
@@ -391,7 +391,7 @@ export async function savePlanDefinitionsAction(formData: FormData) {
       features: z.array(z.string().min(1).max(160)).max(12),
     })
     .safeParse(overrides.GROWTH);
-  if (!validated.success) redirect("/admin?error=Plan+details+are+not+valid");
+  if (!validated.success) redirect("/admin/plans?error=Plan+details+are+not+valid");
 
   await db.platformSetting.upsert({
     where: { key: PLAN_SETTING_KEY },
@@ -404,10 +404,10 @@ export async function savePlanDefinitionsAction(formData: FormData) {
     target: PLAN_SETTING_KEY,
     meta: { plans: PLAN_IDS },
   });
-  revalidatePath("/admin");
+  revalidatePath("/admin/plans");
   revalidatePath("/dashboard/billing");
   revalidatePath("/");
-  redirect("/admin?saved=Plans+updated");
+  redirect("/admin/plans?saved=Plans+updated");
 }
 
 export async function createPromoCodeAction(formData: FormData) {
@@ -423,13 +423,13 @@ export async function createPromoCodeAction(formData: FormData) {
   const expiresRaw = String(formData.get("expiresAt") ?? "").trim();
   const expiresAt = parseAdminDate(expiresRaw);
 
-  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) redirect("/admin?error=Promo+codes+use+3-32+letters%2C+numbers%2C+_or+-");
-  if (!(PROMO_KINDS as readonly string[]).includes(kind)) redirect("/admin?error=Unknown+promo+type");
+  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) redirect("/admin/plans?error=Promo+codes+use+3-32+letters%2C+numbers%2C+_or+-");
+  if (!(PROMO_KINDS as readonly string[]).includes(kind)) redirect("/admin/plans?error=Unknown+promo+type");
   if (!Number.isFinite(value) || value <= 0 || (kind === "PERCENT" && value > 100)) {
-    redirect("/admin?error=Invalid+promo+value");
+    redirect("/admin/plans?error=Invalid+promo+value");
   }
-  if (expiresRaw && !expiresAt) redirect("/admin?error=Promo+expiry+date+is+not+valid");
-  if (planRaw && !planId) redirect("/admin?error=Unknown+plan+for+promo");
+  if (expiresRaw && !expiresAt) redirect("/admin/plans?error=Promo+expiry+date+is+not+valid");
+  if (planRaw && !planId) redirect("/admin/plans?error=Unknown+plan+for+promo");
 
   const optionalInt = (raw: string, max: number) => {
     if (!raw) return null;
@@ -438,7 +438,7 @@ export async function createPromoCodeAction(formData: FormData) {
   };
 
   if (await db.promoCode.findUnique({ where: { code }, select: { id: true } })) {
-    redirect("/admin?error=That+promo+code+already+exists");
+    redirect("/admin/plans?error=That+promo+code+already+exists");
   }
 
   await db.promoCode.create({
@@ -461,15 +461,15 @@ export async function createPromoCodeAction(formData: FormData) {
     target: code,
     meta: { planId, kind, value },
   });
-  revalidatePath("/admin");
-  redirect(`/admin?saved=Promo+${encodeURIComponent(code)}+created`);
+  revalidatePath("/admin/plans");
+  redirect(`/admin/plans?saved=Promo+${encodeURIComponent(code)}+created`);
 }
 
 export async function togglePromoCodeAction(formData: FormData) {
   const session = await requireSuperAdmin();
   const id = String(formData.get("promoId") ?? "");
   const promo = await db.promoCode.findUnique({ where: { id } });
-  if (!promo) redirect("/admin?error=Promo+not+found");
+  if (!promo) redirect("/admin/plans?error=Promo+not+found");
 
   await db.promoCode.update({ where: { id }, data: { active: !promo.active } });
   await audit({
@@ -477,20 +477,20 @@ export async function togglePromoCodeAction(formData: FormData) {
     action: promo.active ? "admin.promo.paused" : "admin.promo.activated",
     target: promo.code,
   });
-  revalidatePath("/admin");
-  redirect("/admin?saved=Promo+status+updated");
+  revalidatePath("/admin/plans");
+  redirect("/admin/plans?saved=Promo+status+updated");
 }
 
 export async function deletePromoCodeAction(formData: FormData) {
   const session = await requireSuperAdmin();
   const id = String(formData.get("promoId") ?? "");
   const promo = await db.promoCode.findUnique({ where: { id }, select: { code: true } });
-  if (!promo) redirect("/admin?error=Promo+not+found");
+  if (!promo) redirect("/admin/plans?error=Promo+not+found");
 
   await db.promoCode.delete({ where: { id } });
   await audit({ actorId: session.user.id, action: "admin.promo.deleted", target: promo.code });
-  revalidatePath("/admin");
-  redirect("/admin?saved=Promo+deleted");
+  revalidatePath("/admin/plans");
+  redirect("/admin/plans?saved=Promo+deleted");
 }
 
 export async function saveSystemRibbonAction(formData: FormData) {
@@ -522,7 +522,7 @@ export async function saveSystemRibbonAction(formData: FormData) {
     meta: { enabled: enabled && message.length > 0, tone },
   });
   revalidatePath("/");
-  revalidatePath("/admin");
+  revalidatePath("/admin/plans");
   revalidatePath("/dashboard");
-  redirect(enabled && message ? "/admin?saved=System+update+ribbon+saved" : "/admin?saved=System+update+ribbon+cleared");
+  redirect(enabled && message ? "/admin/plans?saved=System+update+ribbon+saved" : "/admin/plans?saved=System+update+ribbon+cleared");
 }

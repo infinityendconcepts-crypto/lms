@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import {
   Building2,
   LayoutDashboard,
+  LifeBuoy,
   Mail,
   ScrollText,
-  SlidersHorizontal,
   Tag,
   Users,
   type LucideIcon,
@@ -27,17 +27,17 @@ const GROUPS: { label: string; items: Item[] }[] = [
     label: "Platform",
     items: [
       { href: "/admin/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/admin/support", label: "Support desk", icon: LifeBuoy },
       { href: "/admin/logs", label: "Logs", icon: ScrollText },
     ],
   },
   {
     label: "Control center",
     items: [
-      { href: "/admin", label: "All controls", icon: SlidersHorizontal, exact: true },
-      { href: "/admin#workspaces", label: "Workspaces", icon: Building2 },
-      { href: "/admin#plans", label: "Plans & promotions", icon: Tag },
-      { href: "/admin#people", label: "People", icon: Users },
-      { href: "/admin#outbox", label: "Email outbox", icon: Mail },
+      { href: "/admin/workspaces", label: "Workspaces", icon: Building2 },
+      { href: "/admin/plans", label: "Plans & promotions", icon: Tag },
+      { href: "/admin/people", label: "People", icon: Users },
+      { href: "/admin/outbox", label: "Email outbox", icon: Mail },
     ],
   },
 ];

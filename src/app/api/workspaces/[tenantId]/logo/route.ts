@@ -91,7 +91,7 @@ async function authorize(tenantId: string): Promise<AuthSuccess | AuthFailure> {
 function refreshLogoViews() {
   revalidatePath("/dashboard", "layout");
   revalidatePath("/dashboard/settings");
-  revalidatePath("/admin");
+  revalidatePath("/admin/workspaces");
 }
 
 export async function GET(_req: Request, { params }: LogoContext) {

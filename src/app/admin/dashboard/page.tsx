@@ -37,8 +37,8 @@ export default async function AdminDashboardPage() {
         title="Overview"
         subtitle="A live view of workspaces, subscriptions, learning activity and platform health."
         actions={
-          <Link href="/admin" className="btn-primary btn-sm">
-            Open control center <ArrowRight className="size-3.5" />
+          <Link href="/admin/workspaces" className="btn-primary btn-sm">
+            Manage workspaces <ArrowRight className="size-3.5" />
           </Link>
         }
       />
@@ -79,7 +79,7 @@ export default async function AdminDashboardPage() {
                 Owners, members and content in each workspace.
               </p>
             </div>
-            <Link href="/admin#workspaces" className="btn-ghost btn-sm">
+            <Link href="/admin/workspaces" className="btn-ghost btn-sm">
               Manage <ArrowRight className="size-3.5" />
             </Link>
           </div>
@@ -163,6 +163,9 @@ export default async function AdminDashboardPage() {
               </span>
               <span className="flex items-center gap-1.5 text-amber-600">
                 <AlertTriangle className="size-3.5" /> {metrics.warnCount} warnings
+              </span>
+              <span className="flex items-center gap-1.5 text-brand-600">
+                <ClipboardList className="size-3.5" /> {metrics.openTickets} open tickets
               </span>
               <Link href="/admin/logs" className="font-semibold text-brand-600 hover:underline">
                 View logs
@@ -275,14 +278,17 @@ export default async function AdminDashboardPage() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-            <Link href="/admin" className="btn-secondary btn-sm">
+            <Link href="/admin/workspaces" className="btn-secondary btn-sm">
               Workspaces
             </Link>
-            <Link href="/admin#plans" className="btn-secondary btn-sm">
+            <Link href="/admin/plans" className="btn-secondary btn-sm">
               Plans & promotions
             </Link>
             <Link href="/admin/logs" className="btn-secondary btn-sm">
               Logs
+            </Link>
+            <Link href="/admin/support" className="btn-secondary btn-sm">
+              Support desk
             </Link>
           </div>
         </section>

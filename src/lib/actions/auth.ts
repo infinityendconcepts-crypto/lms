@@ -162,7 +162,7 @@ export async function verifyLoginOtpAction(_prev: AuthState, formData: FormData)
   }
   await audit({ actorId: record.userId, tenantId: first?.tenantId, action: "auth.login" });
 
-  redirect(record.nextPath || (first ? "/dashboard" : "/admin"));
+  redirect(record.nextPath || (first ? "/dashboard" : "/admin/dashboard"));
 }
 
 export async function signupAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
@@ -287,7 +287,7 @@ export async function demoLoginAction(formData: FormData) {
   }
   // Platform admins also hold a demo membership, but their one-click login
   // should open the cross-tenant admin area instead of a school dashboard.
-  redirect(role === "admin" ? "/admin" : "/dashboard");
+  redirect(role === "admin" ? "/admin/dashboard" : "/dashboard");
 }
 
 export async function logoutAction() {

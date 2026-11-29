@@ -15,6 +15,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Library,
+  LifeBuoy,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -135,12 +136,15 @@ export function SidebarNav({
   groups.push({
     label: "Workspace",
     items: [
+      ...(monitor
+        ? []
+        : [{ href: "/dashboard/support", label: "Support", icon: LifeBuoy }]),
       ...(monitor ? [] : [{ href: "/dashboard/settings", label: "Settings", icon: Settings }]),
       ...(admin
         ? [{ href: "/dashboard/billing", label: "Billing & plan", icon: CreditCard }]
         : []),
       ...(isSuperAdmin
-        ? [{ href: "/admin", label: "Platform admin", icon: ShieldAlert }]
+        ? [{ href: "/admin/dashboard", label: "Platform admin", icon: ShieldAlert }]
         : []),
     ],
   });

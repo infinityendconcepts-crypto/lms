@@ -51,7 +51,7 @@ export const getAppContext = cache(async () => {
   });
 
   if (memberships.length === 0) {
-    if (session.user.isSuperAdmin) redirect("/admin");
+    if (session.user.isSuperAdmin) redirect("/admin/dashboard");
     redirect("/onboarding");
   }
 

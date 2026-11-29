@@ -67,8 +67,10 @@ workspace switcher, and can be removed at any time.
 - **Attendance register** — one register per course per day, present / late / absent / excused,
   notes, CSV export and term summaries.
 - **Billing & plans** — Starter, Growth and School plans, trials, usage limits and a mock checkout.
-- **Platform admin** — create workspaces, edit workspace details, manage plans/seats/trials/
-  cancellation, suspend access and review platform activity.
+- **Platform admin** — dedicated pages for workspaces, plans/promotions, people, email outbox,
+  logs and support, plus workspace details, subscriptions, trials, cancellation and suspension.
+- **Support desk** — workspace users open tickets and get email/in-app replies; super admins triage,
+  assign, reply and leave internal notes from the platform support desk.
 - **AI success benchmark** — estimates how likely each learner is to stay on track from
   attendance, excuses, task grades, submission habits, lesson progress and engagement.
 
@@ -172,15 +174,25 @@ The success-outlook chart reuses the local explainable benchmark, so it works wi
 
 ## Platform admin workspaces
 
-Sign in with the one-click **Platform admin** demo button and open `/admin`. The platform admin
-area has a persistent side menu with **Overview**, **Logs** and links into the control plane.
+Sign in with the one-click **Platform admin** demo button and open `/admin/dashboard`. The platform
+admin area has a persistent side menu; `/admin` redirects to the overview.
 
 - **Overview** (`/admin/dashboard`) shows workspace, people, learning and revenue metrics, plan mix,
-  workspace owners and current operational warnings.
+  workspace owners, open support tickets and current operational warnings.
+- **Support desk** (`/admin/support`) lists tickets from every workspace with status filters,
+  assignment, priority, public replies, internal admin notes and requester notifications.
 - **Logs** (`/admin/logs`) combines persisted errors/warnings, audit events, email activity and
   workspace health alerts, with level/source filters and search.
-- The control plane (`/admin`) creates workspaces, edits details and subscriptions, extends trials,
-  suspends/restores access, manages plans/promotions and toggles super-admin access.
+- **Workspaces** (`/admin/workspaces`) creates workspaces, edits details and subscriptions, extends
+  trials and suspends/restores access.
+- **Plans & promotions** (`/admin/plans`) manages plan definitions, promo codes and the site ribbon.
+- **People** (`/admin/people`) toggles super-admin access.
+- **Email outbox** (`/admin/outbox`) inspects the most recent messages.
+
+Workspace users get **Support** in the dashboard sidebar (`/dashboard/support`) where they can open
+requests, reply, close/reopen them and see platform responses. New tickets email every super admin;
+public admin replies create an in-app notification and email the requester. Internal notes stay
+inside the support desk.
 
 All admin mutations are audited and require a super-admin session. Operational errors and warnings
 are persisted to `SystemLog` so they can be reviewed after the fact.
