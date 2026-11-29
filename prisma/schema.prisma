@@ -58,6 +58,7 @@ model User {
   supportTicketsRequested   SupportTicket[]        @relation("SupportTicketRequester")
   supportTicketsAssigned    SupportTicket[]        @relation("SupportTicketAssignee")
   supportMessages           SupportMessage[]
+  paymentsReviewed          Payment[]              @relation("PaymentReviewedBy")
 }
 
 model Session {
@@ -152,6 +153,7 @@ model Tenant {
   promoRedemptions   PromoRedemption[]
   monitorAssignments MonitorAssignment[]
   supportTickets     SupportTicket[]
+  payments           Payment[]
 }
 
 model Membership {
@@ -905,7 +907,9 @@ model Subscription {
   tenantId             String    @unique
   plan                 String    @default("STARTER") // STARTER | GROWTH | SCALE
   seats                Int       @default(50)
-  status               String    @default("ACTIVE") // TRIALING | ACTIVE | PAST_DUE | CANCELED
+  status               String    @default("ACTIVE") // TRIALING | ACTIVE | PENDING_PAYMENT | PAST_DUE | CANCELED
+  billingInterval      String    @default("MONTHLY") // MONTHLY | QUARTERLY | ANNUAL
+  paymentGateway       String? // BANK | PAYPAL | YOCO
   currentPeriodEnd     DateTime?
   cancelAtPeriodEnd    Boolean   @default(false)
   stripeCustomerId     String?
@@ -915,7 +919,41 @@ model Subscription {
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments Payment[]
+}
+
+/**
+ * Tenant payment request. Payments stay PENDING until a super admin confirms
+ * that money arrived through the configured bank / PayPal / Yoco channel.
+ */
+model Payment {
+  id             String    @id @default(cuid())
+  tenantId       String
+  subscriptionId String
+  invoiceNumber  String    @unique
+  plan           String
+  billingInterval String   @default("MONTHLY")
+  gateway        String // BANK | PAYPAL | YOCO
+  amount         Float
+  currency       String    @default("ZAR")
+  status         String    @default("PENDING") // PENDING | CONFIRMED | REJECTED
+  reference      String
+  checkoutUrl    String?
+  note           String?
+  adminNote      String?
+  dueAt          DateTime?
+  paidAt         DateTime?
+  reviewedById   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  reviewedBy   User?        @relation("PaymentReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
 }
 
 /**

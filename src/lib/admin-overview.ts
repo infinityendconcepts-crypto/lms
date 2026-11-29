@@ -3,9 +3,11 @@ import "server-only";
 import { db } from "@/lib/db";
 import { getPlanCatalog } from "@/lib/plan-catalog";
 import {
+  BILLING_INTERVAL_MONTHS,
   CURRENCY_LABELS,
   DEFAULT_CURRENCY,
   currencyFor,
+  isBillingInterval,
   priceFor,
   type Currency,
 } from "@/lib/plans";
@@ -28,6 +30,7 @@ export async function getAdminOverview() {
     errorCount,
     warnCount,
     openTickets,
+    pendingPayments,
     recentLogs,
     planCatalog,
   ] = await Promise.all([
@@ -53,6 +56,7 @@ export async function getAdminOverview() {
     db.systemLog.count({ where: { level: "ERROR" } }),
     db.systemLog.count({ where: { level: "WARN" } }),
     db.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] } } }),
+    db.payment.count({ where: { status: "PENDING" } }),
     db.systemLog.findMany({ orderBy: { createdAt: "desc" }, take: 6 }),
     getPlanCatalog(),
   ]);
@@ -62,7 +66,12 @@ export async function getAdminOverview() {
     if (!subscription || subscription.status !== "ACTIVE" || tenant.suspended) return sums;
     const currency = currencyFor(tenant.currency);
     const plan = planCatalog[subscription.plan as keyof typeof planCatalog] ?? planCatalog.STARTER;
-    sums[currency] = (sums[currency] ?? 0) + (subscription.effectivePrice ?? priceFor(plan, currency));
+    const interval = isBillingInterval(subscription.billingInterval)
+      ? subscription.billingInterval
+      : "MONTHLY";
+    const periodPrice = subscription.effectivePrice ?? priceFor(plan, currency);
+    // Normalize quarterly / annual subscriptions to a monthly-equivalent MRR.
+    sums[currency] = (sums[currency] ?? 0) + periodPrice / BILLING_INTERVAL_MONTHS[interval];
     return sums;
   }, {});
 
@@ -123,6 +132,7 @@ export async function getAdminOverview() {
       errorCount,
       warnCount,
       openTickets,
+      pendingPayments,
     },
     mrr,
     mrrLabel: mrr.map((entry) => entry.display).join(" · ") || formatMoney(0, DEFAULT_CURRENCY, { decimals: 0 }),

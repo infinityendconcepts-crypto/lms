@@ -1,7 +1,12 @@
 import "server-only";
 
 import { db } from "@/lib/db";
-import { priceFor, type Currency, type Plan } from "@/lib/plans";
+import {
+  priceForInterval,
+  type BillingInterval,
+  type Currency,
+  type Plan,
+} from "@/lib/plans";
 
 export const PROMO_KINDS = ["PERCENT", "FIXED"] as const;
 export type PromoKind = (typeof PROMO_KINDS)[number];
@@ -22,13 +27,14 @@ export function normalizePromoCode(value: string | null | undefined) {
 }
 
 /**
- * Validate a promo against the current catalogue. Prices are accounting-only —
- * this demo never charges a card — but entitlements (trial days, seats) are real.
+ * Validate a promo against the current catalogue. Gateway charges are confirmed
+ * manually by the platform team; entitlements (trial days, seats) are real.
  */
 export async function resolvePromo(
   code: string,
   plan: Plan,
-  currency: Currency
+  currency: Currency,
+  interval: BillingInterval = plan.billingInterval
 ): Promise<{ promo?: AppliedPromo; error?: string }> {
   const normalized = normalizePromoCode(code);
   if (!normalized) return {};
@@ -46,7 +52,7 @@ export async function resolvePromo(
     return { error: "That promo code has been fully redeemed." };
   }
 
-  const listPrice = priceFor(plan, currency);
+  const listPrice = priceForInterval(plan, currency, interval);
   const raw = row.kind === "PERCENT" ? listPrice * (1 - row.value / 100) : listPrice - row.value;
   const effectivePrice = Math.max(0, Math.round(raw * 100) / 100);
 

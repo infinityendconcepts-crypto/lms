@@ -13,6 +13,7 @@ export const NOTIFICATION_KIND_LABELS: Record<string, string> = {
   MESSAGE: "Message",
   ANNOUNCEMENT: "Announcement",
   SYSTEM: "System",
+  BILLING: "Billing",
 };
 
 export function isMessageAudience(value: unknown): value is MessageAudience {

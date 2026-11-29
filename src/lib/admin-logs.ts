@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/utils";
 
 export type LogLevel = "ERROR" | "WARN" | "INFO" | "DEBUG";
 export type LogSource = "SYSTEM" | "AUDIT" | "EMAIL" | "WORKSPACE";
@@ -69,7 +70,7 @@ export async function getAdminLogs(filters: AdminLogFilters) {
   const now = new Date();
   const soon = new Date(now.getTime() + 3 * 86_400_000);
 
-  const [systemLogs, audits, emails, workspaceAlerts] = await Promise.all([
+  const [systemLogs, audits, emails, workspaceAlerts, pendingPayments] = await Promise.all([
     db.systemLog.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
     db.auditLog.findMany({
       orderBy: { createdAt: "desc" },
@@ -99,6 +100,19 @@ export async function getAdminLogs(filters: AdminLogFilters) {
         trialEndsAt: true,
         subscription: { select: { status: true } },
       },
+    }),
+    db.payment.findMany({
+      where: { status: "PENDING" },
+      select: {
+        id: true,
+        invoiceNumber: true,
+        amount: true,
+        currency: true,
+        createdAt: true,
+        tenant: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
     }),
   ]);
 
@@ -138,6 +152,15 @@ export async function getAdminLogs(filters: AdminLogFilters) {
       detail: `to ${entry.to} · ${entry.kind.toLowerCase()} · ${entry.sentAt ? "sent" : "queued"}`,
       workspace: entry.tenant?.name ?? null,
       createdAt: entry.createdAt,
+    })),
+    ...pendingPayments.map((payment) => ({
+      id: `payment-${payment.id}`,
+      level: "WARN" as const,
+      source: "WORKSPACE" as const,
+      message: `Payment ${payment.invoiceNumber} awaiting confirmation`,
+      detail: `${formatMoney(payment.amount, payment.currency)} from ${payment.tenant.name}`,
+      workspace: payment.tenant.name,
+      createdAt: payment.createdAt,
     })),
     ...workspaceAlerts.flatMap((tenant) => {
       const alerts: AdminLogEntry[] = [];

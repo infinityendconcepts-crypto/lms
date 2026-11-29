@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Building2,
+  CreditCard,
   LayoutDashboard,
   LifeBuoy,
   Mail,
@@ -35,6 +36,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
     label: "Control center",
     items: [
       { href: "/admin/workspaces", label: "Workspaces", icon: Building2 },
+      { href: "/admin/billing", label: "Payments & billing", icon: CreditCard },
       { href: "/admin/plans", label: "Plans & promotions", icon: Tag },
       { href: "/admin/people", label: "People", icon: Users },
       { href: "/admin/outbox", label: "Email outbox", icon: Mail },

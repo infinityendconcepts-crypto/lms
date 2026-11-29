@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
+  BILLING_INTERVALS,
   CURRENCIES,
   PLANS,
   applyPlanOverrides,
@@ -19,6 +20,7 @@ const PlanOverrideSchema = z.object({
   name: z.string().min(1).max(60).optional(),
   price: z.number().min(0).max(1_000_000).optional(),
   prices: z.record(z.string(), z.number().min(0).max(1_000_000)).optional(),
+  billingInterval: z.enum(BILLING_INTERVALS).optional(),
   tagline: z.string().max(240).optional(),
   seats: z.number().int().min(1).max(10_000_000).nullable().optional(),
   courses: z.number().int().min(1).max(10_000_000).nullable().optional(),

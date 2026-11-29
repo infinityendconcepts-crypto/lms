@@ -19,10 +19,11 @@ import { timeAgo } from "@/lib/utils";
 export const metadata = { title: "Platform overview" };
 export const dynamic = "force-dynamic";
 
-function toneForStatus(status: string): "green" | "amber" | "red" | "slate" {
+function toneForStatus(status: string): "green" | "amber" | "red" | "slate" | "sky" {
   if (status === "ACTIVE") return "green";
   if (status === "TRIALING") return "amber";
   if (status === "PAST_DUE" || status === "CANCELED") return "red";
+  if (status === "PENDING_PAYMENT") return "sky";
   return "slate";
 }
 
@@ -65,7 +66,7 @@ export default async function AdminDashboardPage() {
         <Stat
           label="Monthly recurring revenue"
           value={overview.mrrLabel}
-          hint="Active subscriptions only"
+          hint={`${metrics.pendingPayments} payment${metrics.pendingPayments === 1 ? "" : "s"} awaiting confirmation`}
           icon={<CreditCard className="size-4" />}
         />
       </div>

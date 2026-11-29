@@ -22,10 +22,10 @@ import { appUrl, sendEmail } from "@/lib/email";
 import {
   DEFAULT_CURRENCY,
   PLANS,
-  TRIAL_DAYS,
   priceFor,
   type PlanId,
 } from "@/lib/plans";
+import { getBillingSettings } from "@/lib/billing-config";
 import { getPlan } from "@/lib/plan-catalog";
 import { normalizePromoCode, recordPromoRedemption, resolvePromo } from "@/lib/promos";
 import { randomSuffix, slugify } from "@/lib/utils";
@@ -198,7 +198,8 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
     : { promo: undefined, error: undefined };
   if (promoError) return { error: promoError };
 
-  const trialDays = promo?.trialDays && promo.trialDays > 0 ? promo.trialDays : TRIAL_DAYS;
+  const billing = await getBillingSettings();
+  const trialDays = promo?.trialDays && promo.trialDays > 0 ? promo.trialDays : billing.trialDays;
   const trialEndsAt = new Date(Date.now() + trialDays * 86_400_000);
   const seats = plan.seats === null ? 999_999 : plan.seats + (promo?.seatBoost ?? 0);
   const effectivePrice = promo?.effectivePrice ?? priceFor(plan, DEFAULT_CURRENCY);
@@ -226,6 +227,7 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
                   plan: plan.id,
                   seats,
                   status: "TRIALING",
+                  billingInterval: plan.billingInterval,
                   currentPeriodEnd: trialEndsAt,
                   promoCode: promo?.code ?? null,
                   effectivePrice,

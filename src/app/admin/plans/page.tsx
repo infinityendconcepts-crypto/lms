@@ -10,7 +10,11 @@ import {
 import { Badge } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ActionNotice } from "@/components/admin/ActionNotice";
-import { CURRENCIES } from "@/lib/plans";
+import {
+  BILLING_INTERVALS,
+  BILLING_INTERVAL_LABELS,
+  CURRENCIES,
+} from "@/lib/plans";
 import { getPlanCatalog } from "@/lib/plan-catalog";
 import { getSystemRibbon } from "@/lib/system-ribbon";
 import { formatDate } from "@/lib/utils";
@@ -42,8 +46,8 @@ export default async function Page({
               <Tag className="size-4 text-brand-500" /> Plans & promotions
             </h2>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              Edit the catalogue for the whole app and issue promo codes. Prices are accounting-only
-              in this demo; no card is charged.
+              Edit the catalogue, recurrence defaults and promo codes for the whole app. Prices are
+              charged once the platform team confirms payment.
             </p>
           </div>
 
@@ -92,6 +96,23 @@ export default async function Page({
                           defaultValue={plan.price}
                           className="input"
                         />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor={`${plan.id}_billingInterval`}>
+                          Billing interval
+                        </label>
+                        <select
+                          id={`${plan.id}_billingInterval`}
+                          name={`${plan.id}_billingInterval`}
+                          defaultValue={plan.billingInterval}
+                          className="select"
+                        >
+                          {BILLING_INTERVALS.map((interval) => (
+                            <option key={interval} value={interval}>
+                              {BILLING_INTERVAL_LABELS[interval]}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div>
                         <label className="label" htmlFor={`${plan.id}_seats`}>Learner seats</label>

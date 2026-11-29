@@ -9,16 +9,26 @@ import { audit } from "@/lib/audit";
 import {
   CURRENCIES,
   PLANS,
+  addBillingInterval,
   currencyFor,
+  isBillingInterval,
+  isPaymentGateway,
   type Currency,
   type PlanId,
   type PlanOverrides,
 } from "@/lib/plans";
+import { getBillingSettings } from "@/lib/billing-config";
 import { getPlan, PLAN_SETTING_KEY } from "@/lib/plan-catalog";
 import { PROMO_KINDS, normalizePromoCode } from "@/lib/promos";
 import { nowMs, randomSuffix, slugify } from "@/lib/utils";
 
-const SUBSCRIPTION_STATUSES = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELED"] as const;
+const SUBSCRIPTION_STATUSES = [
+  "TRIALING",
+  "ACTIVE",
+  "PENDING_PAYMENT",
+  "PAST_DUE",
+  "CANCELED",
+] as const;
 type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 function isSubscriptionStatus(value: string): value is SubscriptionStatus {
@@ -48,6 +58,9 @@ export async function createAdminWorkspaceAction(formData: FormData) {
   if (name.length < 2 || name.length > 80) redirect("/admin/workspaces?error=Workspace+name+must+be+2-80+characters");
   if (!(planId in PLANS)) redirect("/admin/workspaces?error=Unknown+plan");
   if (!isSubscriptionStatus(statusRaw)) redirect("/admin/workspaces?error=Unknown+subscription+status");
+  if (statusRaw === "PENDING_PAYMENT") {
+    redirect("/admin/workspaces?error=Create+pending+payments+from+workspace+billing");
+  }
   if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
     redirect("/admin/workspaces?error=Owner+email+is+not+valid");
   }
@@ -76,11 +89,14 @@ export async function createAdminWorkspaceAction(formData: FormData) {
     : { id: session.user.id, email: session.user.email };
   if (!owner) redirect("/admin/workspaces?error=No+user+found+with+that+owner+email");
 
-  const plan = await getPlan(planId);
+  const [plan, billing] = await Promise.all([getPlan(planId), getBillingSettings()]);
   const startsAt = nowMs();
-  const trialEndsAt = statusRaw === "TRIALING" ? new Date(startsAt + 14 * 86_400_000) : null;
+  const trialEndsAt =
+    statusRaw === "TRIALING" ? new Date(startsAt + billing.trialDays * 86_400_000) : null;
   const currentPeriodEnd =
-    statusRaw === "TRIALING" ? trialEndsAt : new Date(startsAt + 30 * 86_400_000);
+    statusRaw === "TRIALING"
+      ? trialEndsAt
+      : addBillingInterval(new Date(startsAt), plan.billingInterval);
 
   const tenant = await db.tenant.create({
     data: {
@@ -101,6 +117,7 @@ export async function createAdminWorkspaceAction(formData: FormData) {
           plan: plan.id,
           seats: plan.seats ?? 999_999,
           status: statusRaw,
+          billingInterval: plan.billingInterval,
           currentPeriodEnd,
         },
       },
@@ -184,6 +201,10 @@ export async function updateSubscriptionAction(formData: FormData) {
   const renewsRaw = String(formData.get("renewsOn") ?? "");
   const parsedRenews = parseAdminDate(renewsRaw);
   if (renewsRaw && !parsedRenews) redirect("/admin/workspaces?error=Renewal+date+is+not+valid");
+  const intervalRaw = String(formData.get("billingInterval") ?? plan.billingInterval);
+  const billingInterval = isBillingInterval(intervalRaw) ? intervalRaw : plan.billingInterval;
+  const gatewayRaw = String(formData.get("paymentGateway") ?? "");
+  const paymentGateway = isPaymentGateway(gatewayRaw) ? gatewayRaw : null;
   const cancelAtPeriodEnd = formData.get("cancelAtPeriodEnd") === "on";
 
   await db.subscription.upsert({
@@ -193,13 +214,17 @@ export async function updateSubscriptionAction(formData: FormData) {
       plan: plan.id,
       seats,
       status: statusRaw,
-      currentPeriodEnd: parsedRenews ?? new Date(nowMs() + 30 * 86_400_000),
+      billingInterval,
+      paymentGateway,
+      currentPeriodEnd: parsedRenews ?? addBillingInterval(new Date(nowMs()), billingInterval),
       cancelAtPeriodEnd,
     },
     update: {
       plan: plan.id,
       seats,
       status: statusRaw,
+      billingInterval,
+      paymentGateway,
       currentPeriodEnd: parsedRenews,
       cancelAtPeriodEnd,
     },
@@ -210,7 +235,7 @@ export async function updateSubscriptionAction(formData: FormData) {
     actorId: session.user.id,
     action: "admin.subscription.managed",
     target: tenantId,
-    meta: { plan: plan.id, seats, status: statusRaw, cancelAtPeriodEnd },
+    meta: { plan: plan.id, seats, status: statusRaw, billingInterval, paymentGateway, cancelAtPeriodEnd },
   });
   revalidatePath("/admin/workspaces");
   redirect("/admin/workspaces?saved=Subscription+details+updated");
@@ -243,21 +268,31 @@ export async function updateTenantPlanAction(formData: FormData) {
   const planId = String(formData.get("plan") ?? "") as PlanId;
   const status = String(formData.get("status") ?? "ACTIVE");
   if (!(planId in PLANS)) redirect("/admin/workspaces?error=Unknown+plan");
+  if (!isSubscriptionStatus(status)) redirect("/admin/workspaces?error=Unknown+subscription+status");
 
-  const plan = await getPlan(planId);
+  const [plan, existing] = await Promise.all([
+    getPlan(planId),
+    db.subscription.findUnique({
+      where: { tenantId },
+      select: { seats: true, billingInterval: true },
+    }),
+  ]);
+  const seats = plan.seats ?? existing?.seats ?? 999_999;
   await db.subscription.upsert({
     where: { tenantId },
     create: {
       tenantId,
       plan: plan.id,
-      seats: plan.seats ?? 999_999,
+      seats,
       status,
-      currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000),
+      billingInterval: plan.billingInterval,
+      currentPeriodEnd: addBillingInterval(new Date(), plan.billingInterval),
     },
     update: {
       plan: plan.id,
-      seats: plan.seats ?? 999_999,
+      seats,
       status,
+      billingInterval: plan.billingInterval,
     },
   });
   await audit({
@@ -360,11 +395,14 @@ export async function savePlanDefinitionsAction(formData: FormData) {
       .slice(0, 12);
     if (features.length === 0) redirect(`/admin/plans?error=${id}+needs+at+least+one+feature`);
 
+    const intervalRaw = String(formData.get(`${id}_billingInterval`) ?? PLANS[id].billingInterval);
+    if (!isBillingInterval(intervalRaw)) redirect(`/admin/plans?error=Invalid+billing+interval+for+${id}`);
     overrides[id] = {
       name,
       tagline,
       price: adminNumber(formData, `${id}_price`, PLANS[id].price),
       prices,
+      billingInterval: intervalRaw,
       seats: adminLimit(formData, `${id}_seats`, PLANS[id].seats),
       courses: adminLimit(formData, `${id}_courses`, PLANS[id].courses),
       storageMb: Math.max(1, Math.floor(adminNumber(formData, `${id}_storageMb`, PLANS[id].storageMb))),
@@ -382,6 +420,7 @@ export async function savePlanDefinitionsAction(formData: FormData) {
       tagline: z.string().max(240),
       price: z.number().min(0).max(1_000_000),
       prices: z.record(z.string(), z.number().min(0).max(1_000_000)),
+      billingInterval: z.enum(["MONTHLY", "QUARTERLY", "ANNUAL"]),
       seats: z.number().int().min(1).max(10_000_000).nullable(),
       courses: z.number().int().min(1).max(10_000_000).nullable(),
       storageMb: z.number().int().min(1).max(10_000_000),

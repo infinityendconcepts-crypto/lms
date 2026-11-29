@@ -23,11 +23,16 @@ import { WorkspaceLogoUpload } from "@/components/WorkspaceLogoUpload";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ActionNotice } from "@/components/admin/ActionNotice";
 import {
+  BILLING_INTERVALS,
+  BILLING_INTERVAL_LABELS,
   CURRENCIES,
   CURRENCY_LABELS,
   DEFAULT_CURRENCY,
+  PAYMENT_GATEWAYS,
+  PAYMENT_GATEWAY_LABELS,
   currencyFor,
-  priceFor,
+  isBillingInterval,
+  priceForInterval,
   trialDaysLeft,
 } from "@/lib/plans";
 import { getPlanCatalog } from "@/lib/plan-catalog";
@@ -153,7 +158,12 @@ export default async function Page({
                       {plans.map((plan) => (
                         <option key={plan.id} value={plan.id}>
                           {plan.name} ·{" "}
-                          {formatMoney(priceFor(plan, DEFAULT_CURRENCY), DEFAULT_CURRENCY, { decimals: 0 })}/mo
+                          {formatMoney(
+                            priceForInterval(plan, DEFAULT_CURRENCY, plan.billingInterval),
+                            DEFAULT_CURRENCY,
+                            { decimals: 0 }
+                          )}
+                          /{BILLING_INTERVAL_LABELS[plan.billingInterval].toLowerCase()}
                         </option>
                       ))}
                     </select>
@@ -219,11 +229,23 @@ export default async function Page({
                           {plan.name} ·{" "}
                           {formatMoney(
                             tenant.subscription?.effectivePrice ??
-                              priceFor(plan, currencyFor(tenant.currency)),
+                              priceForInterval(
+                                plan,
+                                currencyFor(tenant.currency),
+                                isBillingInterval(tenant.subscription?.billingInterval)
+                                  ? tenant.subscription!.billingInterval
+                                  : plan.billingInterval
+                              ),
                             currencyFor(tenant.currency),
                             { decimals: 0 }
                           )}
-                          /mo ·{" "}
+                          /
+                          {BILLING_INTERVAL_LABELS[
+                            isBillingInterval(tenant.subscription?.billingInterval)
+                              ? tenant.subscription!.billingInterval
+                              : plan.billingInterval
+                          ].toLowerCase()}{" "}
+                          ·{" "}
                           {tenant.subscription?.seats ?? plan.seats ?? "∞"} seats
                         </p>
                       </div>
@@ -252,6 +274,7 @@ export default async function Page({
                         >
                           <option value="TRIALING">Trialing</option>
                           <option value="ACTIVE">Active</option>
+                          <option value="PENDING_PAYMENT">Pending payment</option>
                           <option value="PAST_DUE">Past due</option>
                           <option value="CANCELED">Canceled</option>
                         </select>
@@ -434,6 +457,7 @@ export default async function Page({
                             >
                               <option value="TRIALING">Trialing</option>
                               <option value="ACTIVE">Active</option>
+                              <option value="PENDING_PAYMENT">Pending payment</option>
                               <option value="PAST_DUE">Past due</option>
                               <option value="CANCELED">Canceled</option>
                             </select>
@@ -467,6 +491,45 @@ export default async function Page({
                               }
                               className="input"
                             />
+                          </div>
+                          <div>
+                            <label className="label" htmlFor={`sub-interval-${tenant.id}`}>
+                              Billing interval
+                            </label>
+                            <select
+                              id={`sub-interval-${tenant.id}`}
+                              name="billingInterval"
+                              defaultValue={
+                                isBillingInterval(tenant.subscription?.billingInterval)
+                                  ? tenant.subscription!.billingInterval
+                                  : plan.billingInterval
+                              }
+                              className="select"
+                            >
+                              {BILLING_INTERVALS.map((interval) => (
+                                <option key={interval} value={interval}>
+                                  {BILLING_INTERVAL_LABELS[interval]}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className="label" htmlFor={`sub-gateway-${tenant.id}`}>
+                              Payment gateway
+                            </label>
+                            <select
+                              id={`sub-gateway-${tenant.id}`}
+                              name="paymentGateway"
+                              defaultValue={tenant.subscription?.paymentGateway ?? ""}
+                              className="select"
+                            >
+                              <option value="">Not set</option>
+                              {PAYMENT_GATEWAYS.map((gateway) => (
+                                <option key={gateway} value={gateway}>
+                                  {PAYMENT_GATEWAY_LABELS[gateway]}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </div>
                         <label className="flex items-center gap-2 text-[11px] text-slate-600">

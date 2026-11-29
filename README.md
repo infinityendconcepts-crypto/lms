@@ -66,9 +66,11 @@ workspace switcher, and can be removed at any time.
   overviews with course, learner and attempt CSV exports.
 - **Attendance register** — one register per course per day, present / late / absent / excused,
   notes, CSV export and term summaries.
-- **Billing & plans** — Starter, Growth and School plans, trials, usage limits and a mock checkout.
-- **Platform admin** — dedicated pages for workspaces, plans/promotions, people, email outbox,
-  logs and support, plus workspace details, subscriptions, trials, cancellation and suspension.
+- **Billing & plans** — Starter, Growth and Scale plans, configurable monthly/quarterly/annual
+  intervals, trials, usage limits, recorded invoices and a payment-confirmation workflow.
+- **Platform admin** — dedicated pages for workspaces, payments/billing, plans/promotions, people,
+  email outbox, logs and support, plus workspace details, subscriptions, trials, cancellation and
+  suspension.
 - **Support desk** — workspace users open tickets and get email/in-app replies; super admins triage,
   assign, reply and leave internal notes from the platform support desk.
 - **AI success benchmark** — estimates how likely each learner is to stay on track from
@@ -185,7 +187,10 @@ admin area has a persistent side menu; `/admin` redirects to the overview.
   workspace health alerts, with level/source filters and search.
 - **Workspaces** (`/admin/workspaces`) creates workspaces, edits details and subscriptions, extends
   trials and suspends/restores access.
-- **Plans & promotions** (`/admin/plans`) manages plan definitions, promo codes and the site ribbon.
+- **Payments & billing** (`/admin/billing`) configures PayPal, bank transfer and Yoco channels,
+  recurring billing defaults, trial length and invoice due days, then confirms or rejects payments.
+- **Plans & promotions** (`/admin/plans`) manages plan definitions, billing intervals, promo codes and
+  the site ribbon.
 - **People** (`/admin/people`) toggles super-admin access.
 - **Email outbox** (`/admin/outbox`) inspects the most recent messages.
 
@@ -196,6 +201,24 @@ inside the support desk.
 
 All admin mutations are audited and require a super-admin session. Operational errors and warnings
 are persisted to `SystemLog` so they can be reviewed after the fact.
+
+## Payment confirmation workflow
+
+Workspace owners choose a plan, billing interval and one of the enabled gateways on
+`/dashboard/billing`. Prices multiply the catalogue's monthly price by the interval. This creates a
+`Payment` record with a unique invoice number and moves the subscription to **Pending payment**;
+the payment link, bank details and gateway instructions come from the platform configuration. No
+money is charged automatically.
+
+When the money arrives, a super admin confirms the payment in `/admin/billing`. That activates the
+subscription for one full interval, clears the trial and notifies the workspace owners by email and
+in-app notification. Rejecting the payment marks the subscription past due. Both paths are audited
+and visible in the admin logs; workspace owners can add a note or cancel the request from their
+billing page.
+
+Gateway secrets are encrypted at rest with `AI_SECRET`/`AUTH_SECRET` and never rendered again after
+saving. In-app outbox entries are created for every billing message, so the full flow is testable
+without SMTP credentials.
 
 ## Learner profiles and qualification checks
 

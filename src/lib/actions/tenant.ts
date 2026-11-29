@@ -21,11 +21,11 @@ import { randomSuffix, slugify } from "@/lib/utils";
 import {
   DEFAULT_CURRENCY,
   PLANS,
-  TRIAL_DAYS,
   currencyFor,
   priceFor,
   type PlanId,
 } from "@/lib/plans";
+import { getBillingSettings } from "@/lib/billing-config";
 import { getPlan } from "@/lib/plan-catalog";
 import { normalizePromoCode, recordPromoRedemption, resolvePromo } from "@/lib/promos";
 import { isMonitorType, monitorType } from "@/lib/monitor";
@@ -471,7 +471,8 @@ export async function createWorkspaceAction(formData: FormData) {
     : { promo: undefined, error: undefined };
   if (error) redirect(`/onboarding?error=${encodeURIComponent(error)}`);
 
-  const trialDays = promo?.trialDays && promo.trialDays > 0 ? promo.trialDays : TRIAL_DAYS;
+  const billing = await getBillingSettings();
+  const trialDays = promo?.trialDays && promo.trialDays > 0 ? promo.trialDays : billing.trialDays;
   const trialEndsAt = new Date(Date.now() + trialDays * 86_400_000);
   const seats = plan.seats === null ? 999_999 : plan.seats + (promo?.seatBoost ?? 0);
   const effectivePrice = promo?.effectivePrice ?? priceFor(plan, DEFAULT_CURRENCY);
@@ -494,6 +495,7 @@ export async function createWorkspaceAction(formData: FormData) {
           plan: plan.id,
           seats,
           status: "TRIALING",
+          billingInterval: plan.billingInterval,
           currentPeriodEnd: trialEndsAt,
           promoCode: promo?.code ?? null,
           effectivePrice,
