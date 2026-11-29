@@ -1,5 +1,6 @@
 import { Mail } from "lucide-react";
 import { db } from "@/lib/db";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { Badge } from "@/components/ui";
 import { timeAgo } from "@/lib/utils";
 
@@ -7,6 +8,7 @@ export const metadata = { title: "Email outbox · Platform admin" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
+  await requirePlatformAdmin("platform.outbox.view");
   const outbox = await db.emailMessage.findMany({
     orderBy: { createdAt: "desc" },
     take: 8,

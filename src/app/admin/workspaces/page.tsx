@@ -36,6 +36,7 @@ import {
   trialDaysLeft,
 } from "@/lib/plans";
 import { getPlanCatalog } from "@/lib/plan-catalog";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { formatDate, formatMoney } from "@/lib/utils";
 
 export const metadata = { title: "Workspaces · Platform admin" };
@@ -46,6 +47,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
+  await requirePlatformAdmin("platform.workspaces.manage");
   const sp = await searchParams;
   const [tenants, planCatalog] = await Promise.all([
     db.tenant.findMany({

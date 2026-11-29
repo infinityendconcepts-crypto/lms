@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { getAdminOverview } from "@/lib/admin-overview";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { PageHeader, Stat, Badge, EmptyState } from "@/components/ui";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
 import { timeAgo } from "@/lib/utils";
@@ -28,6 +29,7 @@ function toneForStatus(status: string): "green" | "amber" | "red" | "slate" | "s
 }
 
 export default async function AdminDashboardPage() {
+  await requirePlatformAdmin("platform.overview.view");
   const overview = await getAdminOverview();
   const { metrics } = overview;
 
@@ -52,7 +54,7 @@ export default async function AdminDashboardPage() {
           icon={<Building2 className="size-4" />}
         />
         <Stat
-          label="People"
+          label="Team"
           value={metrics.userCount.toLocaleString()}
           hint={`${metrics.newUsers} new accounts this week`}
           icon={<Users className="size-4" />}

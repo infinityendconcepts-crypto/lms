@@ -59,6 +59,13 @@ model User {
   supportTicketsAssigned    SupportTicket[]        @relation("SupportTicketAssignee")
   supportMessages           SupportMessage[]
   paymentsReviewed          Payment[]              @relation("PaymentReviewedBy")
+  invoicesCreated           Invoice[]              @relation("InvoiceCreator")
+  platformRolesCreated      PlatformRole[]         @relation("PlatformRoleCreator")
+  platformAssignments       PlatformRoleAssignment[] @relation("PlatformRoleAssignee")
+  platformAssignmentsMade   PlatformRoleAssignment[] @relation("PlatformRoleAssignmentCreator")
+  delegationsFrom           PlatformDelegation[]   @relation("PlatformDelegationFrom")
+  delegationsTo             PlatformDelegation[]   @relation("PlatformDelegationTo")
+  delegationsMade           PlatformDelegation[]   @relation("PlatformDelegationCreator")
 }
 
 model Session {
@@ -154,6 +161,7 @@ model Tenant {
   monitorAssignments MonitorAssignment[]
   supportTickets     SupportTicket[]
   payments           Payment[]
+  invoices           Invoice[]
 }
 
 model Membership {
@@ -921,6 +929,7 @@ model Subscription {
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   payments Payment[]
+  invoices Invoice[]
 }
 
 /**
@@ -954,6 +963,95 @@ model Payment {
 
   @@index([tenantId, createdAt])
   @@index([status, createdAt])
+}
+
+/**
+ * A platform-issued invoice. Unlike a Payment request, invoices can be raised
+ * manually for any workspace (or with no workspace) and are marked PAID/UNPAID.
+ */
+model Invoice {
+  id             String    @id @default(cuid())
+  invoiceNumber  String    @unique
+  tenantId       String?
+  subscriptionId String?
+  title          String
+  customer       String?
+  amount         Float
+  currency       String    @default("ZAR")
+  status         String    @default("UNPAID") // UNPAID | PAID | VOID
+  dueAt          DateTime?
+  paidAt         DateTime?
+  notes          String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant       Tenant?       @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+/**
+ * Platform management roles. These are separate from workspace membership
+ * roles so a user can help run the platform without changing tenant access.
+ */
+model PlatformRole {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  name         String
+  description  String?
+  permissions  String   @default("[]")
+  isSystem     Boolean  @default(false)
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdBy    User?                    @relation("PlatformRoleCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignments  PlatformRoleAssignment[]
+  delegations  PlatformDelegation[]
+}
+
+model PlatformRoleAssignment {
+  id           String   @id @default(cuid())
+  userId       String
+  roleId       String
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  user      User         @relation("PlatformRoleAssignee", fields: [userId], references: [id], onDelete: Cascade)
+  role      PlatformRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation("PlatformRoleAssignmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+}
+
+/**
+ * Time-boxed, just-in-time role cover — for example when a teammate is on
+ * leave. Permissions are active only between startsAt and endsAt.
+ */
+model PlatformDelegation {
+  id           String    @id @default(cuid())
+  fromUserId   String
+  toUserId     String
+  roleId       String
+  startsAt     DateTime
+  endsAt       DateTime
+  reason       String?
+  active       Boolean   @default(true)
+  createdById  String?
+  createdAt    DateTime  @default(now())
+
+  fromUser  User         @relation("PlatformDelegationFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser    User         @relation("PlatformDelegationTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  role      PlatformRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation("PlatformDelegationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([toUserId, startsAt, endsAt])
+  @@index([active, endsAt])
 }
 
 /**

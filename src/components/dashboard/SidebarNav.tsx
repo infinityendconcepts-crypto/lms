@@ -35,12 +35,12 @@ type Item = {
 
 export function SidebarNav({
   role,
-  isSuperAdmin,
+  platformAdmin,
   unreadCount = 0,
   onNavigate,
 }: {
   role: string;
-  isSuperAdmin: boolean;
+  platformAdmin: boolean;
   unreadCount?: number;
   onNavigate?: () => void;
 }) {
@@ -143,7 +143,7 @@ export function SidebarNav({
       ...(admin
         ? [{ href: "/dashboard/billing", label: "Billing & plan", icon: CreditCard }]
         : []),
-      ...(isSuperAdmin
+      ...(platformAdmin
         ? [{ href: "/admin/dashboard", label: "Platform admin", icon: ShieldAlert }]
         : []),
     ],
@@ -188,14 +188,14 @@ export function SidebarNav({
 
 export function MobileNav({
   role,
-  isSuperAdmin,
+  platformAdmin,
   unreadCount = 0,
   tenantName,
   userName,
   showPlan = true,
 }: {
   role: string;
-  isSuperAdmin: boolean;
+  platformAdmin: boolean;
   unreadCount?: number;
   tenantName: string;
   userName: string;
@@ -221,7 +221,7 @@ export function MobileNav({
             if (el instanceof HTMLDetailsElement) el.open = false;
           }}
         >
-          <SidebarNav role={role} isSuperAdmin={isSuperAdmin} unreadCount={unreadCount} />
+          <SidebarNav role={role} platformAdmin={platformAdmin} unreadCount={unreadCount} />
         </div>
         {showPlan && (
           <div className="mt-3 border-t border-slate-100 pt-2">

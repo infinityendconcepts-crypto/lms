@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireSuperAdmin } from "@/lib/tenant";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { audit } from "@/lib/audit";
 import {
   CURRENCIES,
@@ -43,7 +43,7 @@ function parseAdminDate(raw: string) {
 }
 
 export async function createAdminWorkspaceAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.workspaces.manage");
 
   const name = String(formData.get("name") ?? "").trim();
   const slugRaw = String(formData.get("slug") ?? "").trim();
@@ -139,7 +139,7 @@ export async function createAdminWorkspaceAction(formData: FormData) {
 }
 
 export async function updateWorkspaceAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.workspaces.manage");
   const tenantId = String(formData.get("tenantId") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const slug = slugify(String(formData.get("slug") ?? ""));
@@ -182,7 +182,7 @@ export async function updateWorkspaceAction(formData: FormData) {
 }
 
 export async function updateSubscriptionAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.workspaces.manage");
   const tenantId = String(formData.get("tenantId") ?? "");
   const planId = String(formData.get("plan") ?? "") as PlanId;
   const statusRaw = String(formData.get("status") ?? "ACTIVE");
@@ -242,7 +242,7 @@ export async function updateSubscriptionAction(formData: FormData) {
 }
 
 export async function toggleTenantSuspendedAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.workspaces.manage");
   const tenantId = String(formData.get("tenantId") ?? "");
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) redirect("/admin/workspaces?error=Workspace+not+found");
@@ -263,7 +263,7 @@ export async function toggleTenantSuspendedAction(formData: FormData) {
 }
 
 export async function updateTenantPlanAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.workspaces.manage");
   const tenantId = String(formData.get("tenantId") ?? "");
   const planId = String(formData.get("plan") ?? "") as PlanId;
   const status = String(formData.get("status") ?? "ACTIVE");
@@ -307,7 +307,7 @@ export async function updateTenantPlanAction(formData: FormData) {
 }
 
 export async function extendTrialAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.workspaces.manage");
   const tenantId = String(formData.get("tenantId") ?? "");
   const days = Number(formData.get("days") ?? 14);
   const tenant = await db.tenant.findUnique({ where: { id: tenantId } });
@@ -332,12 +332,15 @@ export async function extendTrialAction(formData: FormData) {
 }
 
 export async function toggleSuperAdminAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session, access } = await requirePlatformAdmin("platform.team.manage");
   const userId = String(formData.get("userId") ?? "");
-  if (userId === session.user.id) redirect("/admin/people?error=You+cannot+change+your+own+super+admin+access");
+  if (!access.isSuperAdmin) {
+    redirect("/admin/team?tab=members&error=Only+a+platform+owner+can+change+super+admin+access");
+  }
+  if (userId === session.user.id) redirect("/admin/team?tab=members&error=You+cannot+change+your+own+super+admin+access");
 
   const user = await db.user.findUnique({ where: { id: userId } });
-  if (!user) redirect("/admin/people?error=User+not+found");
+  if (!user) redirect("/admin/team?tab=members&error=User+not+found");
 
   await db.user.update({ where: { id: userId }, data: { isSuperAdmin: !user.isSuperAdmin } });
   await audit({
@@ -346,8 +349,9 @@ export async function toggleSuperAdminAction(formData: FormData) {
     target: userId,
     meta: { email: user.email },
   });
-  revalidatePath("/admin/people");
-  redirect("/admin/people?saved=Super+admin+access+updated");
+  revalidatePath("/admin/team");
+  revalidatePath("/admin/dashboard");
+  redirect("/admin/team?tab=members&saved=Super+admin+access+updated");
 }
 
 const PLAN_IDS = Object.keys(PLANS) as PlanId[];
@@ -369,7 +373,7 @@ function adminLimit(formData: FormData, key: string, fallback: number | null) {
 
 /** Replace the stored plan overrides. Built-in plans remain the fallback. */
 export async function savePlanDefinitionsAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.plans.manage");
 
   const overrides: PlanOverrides = {};
   for (const id of PLAN_IDS) {
@@ -450,7 +454,7 @@ export async function savePlanDefinitionsAction(formData: FormData) {
 }
 
 export async function createPromoCodeAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.plans.manage");
   const code = normalizePromoCode(String(formData.get("code") ?? ""));
   const planRaw = String(formData.get("planId") ?? "").trim();
   const kind = String(formData.get("kind") ?? "PERCENT");
@@ -505,7 +509,7 @@ export async function createPromoCodeAction(formData: FormData) {
 }
 
 export async function togglePromoCodeAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.plans.manage");
   const id = String(formData.get("promoId") ?? "");
   const promo = await db.promoCode.findUnique({ where: { id } });
   if (!promo) redirect("/admin/plans?error=Promo+not+found");
@@ -521,7 +525,7 @@ export async function togglePromoCodeAction(formData: FormData) {
 }
 
 export async function deletePromoCodeAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.plans.manage");
   const id = String(formData.get("promoId") ?? "");
   const promo = await db.promoCode.findUnique({ where: { id }, select: { code: true } });
   if (!promo) redirect("/admin/plans?error=Promo+not+found");
@@ -533,7 +537,7 @@ export async function deletePromoCodeAction(formData: FormData) {
 }
 
 export async function saveSystemRibbonAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.plans.manage");
   const enabled = formData.get("enabled") === "on";
   const message = String(formData.get("message") ?? "").trim().slice(0, 500);
   const toneRaw = String(formData.get("tone") ?? "info");

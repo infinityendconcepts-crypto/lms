@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { atLeast } from "@/lib/tenant";
+import { getPlatformAccess, hasPlatformPermission } from "@/lib/platform-access";
 import { audit } from "@/lib/audit";
 import { extensionOf, removeUpload, resolveStoragePath, saveUpload } from "@/lib/storage";
 
@@ -76,7 +77,10 @@ async function authorize(tenantId: string): Promise<AuthSuccess | AuthFailure> {
   const session = await getSession();
   if (!session) return { error: "Sign in required", status: 401 } as const;
 
-  if (session.user.isSuperAdmin) return { session } as const;
+  const platformAccess = await getPlatformAccess(session.user.id);
+  if (hasPlatformPermission(platformAccess.permissions, "platform.workspaces.manage")) {
+    return { session } as const;
+  }
 
   const membership = await db.membership.findUnique({
     where: { tenantId_userId: { tenantId, userId: session.user.id } },

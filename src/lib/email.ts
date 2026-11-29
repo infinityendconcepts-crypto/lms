@@ -5,6 +5,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { db } from "@/lib/db";
 import { decryptSecret } from "@/lib/ai/crypto";
 import { logError } from "@/lib/log";
+import { getPlatformSmtpConfig, isPlatformSmtpConfigured } from "@/lib/platform-smtp";
 import { parseWorkspaceSmtp } from "@/lib/tenant-settings";
 
 type SmtpConfig = {
@@ -48,7 +49,8 @@ function envSmtpConfig(): SmtpConfig | null {
 export async function smtpConfigForTenant(
   tenantId?: string | null
 ): Promise<SmtpConfig | null> {
-  const defaults = envSmtpConfig();
+  // Platform-admin SMTP settings take precedence over environment defaults.
+  const defaults = (await getPlatformSmtpConfig()) ?? envSmtpConfig();
   if (!tenantId) return defaults;
 
   const tenant = await db.tenant.findUnique({
@@ -118,6 +120,11 @@ function getTransporter(cfg: SmtpConfig) {
 
 export function isSmtpConfigured() {
   return envSmtpConfig() !== null;
+}
+
+/** Includes SMTP configured through /admin/settings, not just environment variables. */
+export async function isSmtpConfiguredAsync() {
+  return (await isPlatformSmtpConfigured()) || isSmtpConfigured();
 }
 
 /**

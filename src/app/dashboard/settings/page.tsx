@@ -43,7 +43,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
 import { WorkspaceLogoUpload } from "@/components/WorkspaceLogoUpload";
 import { getPlanState } from "@/lib/usage";
-import { isSmtpConfigured } from "@/lib/email";
+import { isSmtpConfiguredAsync } from "@/lib/email";
 import { parseWorkspaceSmtp } from "@/lib/tenant-settings";
 import { CURRENCIES, CURRENCY_LABELS, currencyFor } from "@/lib/plans";
 import { formatDate, timeAgo } from "@/lib/utils";
@@ -73,7 +73,7 @@ export default async function SettingsPage({
       ? sp.tab
       : "workspace";
   const workspaceSmtp = parseWorkspaceSmtp(ctx.tenant.settings);
-  const platformSmtpReady = isSmtpConfigured();
+  const platformSmtpReady = await isSmtpConfiguredAsync();
   if ((tab === "staff" || tab === "members" || tab === "inbox" || tab === "ai" || tab === "email") && !admin) {
     // Students and teachers can still see the workspace tab.
     return (

@@ -6,6 +6,7 @@ import {
   type AdminLogFilters,
   type AdminLogEntry,
 } from "@/lib/admin-logs";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { PageHeader, Badge, EmptyState } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
 
@@ -40,6 +41,7 @@ export default async function AdminLogsPage({
 }: {
   searchParams: Promise<{ level?: string; source?: string; q?: string; page?: string }>;
 }) {
+  await requirePlatformAdmin("platform.logs.view");
   const filters = normalizeLogFilters(await searchParams);
   const logs = await getAdminLogs(filters);
   const first = logs.total === 0 ? 0 : (logs.page - 1) * logs.pageSize + 1;

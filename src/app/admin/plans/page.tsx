@@ -17,6 +17,7 @@ import {
 } from "@/lib/plans";
 import { getPlanCatalog } from "@/lib/plan-catalog";
 import { getSystemRibbon } from "@/lib/system-ribbon";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { formatDate } from "@/lib/utils";
 
 export const metadata = { title: "Plans & promotions · Platform admin" };
@@ -27,6 +28,7 @@ export default async function Page({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
+  await requirePlatformAdmin("platform.plans.manage");
   const sp = await searchParams;
   const [planCatalog, promos, systemRibbon] = await Promise.all([
     getPlanCatalog(),

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import { requireSuperAdmin } from "@/lib/tenant";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
@@ -9,7 +9,7 @@ import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const session = await requireSuperAdmin();
+  const { session, access } = await requirePlatformAdmin();
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         </div>
 
         <div className="thin-scroll flex-1 overflow-y-auto px-3 py-5">
-          <AdminSidebarNav />
+          <AdminSidebarNav permissions={access.permissions} />
         </div>
 
         <div className="shrink-0 border-t border-slate-800 p-3">
@@ -54,7 +54,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <ChevronDown className="size-4 text-slate-400 transition group-open:rotate-180" />
           </summary>
           <div className="border-t border-slate-800 px-3 pb-5 pt-4">
-            <AdminSidebarNav />
+            <AdminSidebarNav permissions={access.permissions} />
             <Link
               href="/dashboard"
               className="mt-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-400 hover:bg-white/10 hover:text-white"

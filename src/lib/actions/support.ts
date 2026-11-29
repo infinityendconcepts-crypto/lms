@@ -6,7 +6,13 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { appUrl, sendEmail } from "@/lib/email";
 import { notifyUsers } from "@/lib/notify";
-import { atLeast, requireTenant, requireSuperAdmin } from "@/lib/tenant";
+import { atLeast, requireTenant } from "@/lib/tenant";
+import {
+  getPlatformAccess,
+  hasPlatformPermission,
+  platformUsersWithPermission,
+  requirePlatformAdmin,
+} from "@/lib/platform-access";
 
 const STATUSES = ["OPEN", "IN_PROGRESS", "WAITING", "RESOLVED", "CLOSED"] as const;
 const PRIORITIES = ["LOW", "NORMAL", "HIGH", "URGENT"] as const;
@@ -43,13 +49,9 @@ async function emailPlatformAdmins(input: {
   ticketId: string;
   excludeUserId?: string;
 }) {
-  const admins = await db.user.findMany({
-    where: {
-      isSuperAdmin: true,
-      ...(input.excludeUserId ? { id: { not: input.excludeUserId } } : {}),
-    },
-    select: { email: true },
-  });
+  const admins = (await platformUsersWithPermission("platform.support.manage"))
+    .filter((admin) => admin.id !== input.excludeUserId)
+    .map((admin) => ({ email: admin.email }));
   await Promise.all(
     admins.map((admin) =>
       sendEmail({
@@ -203,7 +205,7 @@ export async function setOwnSupportTicketStatusAction(formData: FormData) {
 }
 
 export async function adminReplySupportTicketAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.support.manage");
   const ticketId = clean(formData.get("ticketId"), 64);
   const body = clean(formData.get("body"));
   if (!ticketId || body.length < 2) {
@@ -263,18 +265,17 @@ export async function adminReplySupportTicketAction(formData: FormData) {
 }
 
 export async function adminUpdateSupportTicketAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.support.manage");
   const ticketId = clean(formData.get("ticketId"), 64);
   const nextStatus = status(formData.get("status") as string);
   const nextPriority = priority(formData.get("priority") as string);
   const assignedToId = clean(formData.get("assignedToId"), 64) || null;
 
   if (assignedToId) {
-    const assignee = await db.user.findFirst({
-      where: { id: assignedToId, isSuperAdmin: true },
-      select: { id: true },
-    });
-    if (!assignee) redirect("/admin/support?error=Assignee+must+be+a+platform+admin");
+    const assigneeAccess = await getPlatformAccess(assignedToId);
+    if (!hasPlatformPermission(assigneeAccess.permissions, "platform.support.manage")) {
+      redirect("/admin/support?error=Assignee+must+have+support+permissions");
+    }
   }
 
   const ticket = await db.supportTicket.findUnique({

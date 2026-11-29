@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, LogOut, Sparkles } from "lucide-react";
 import { getAppContext } from "@/lib/tenant";
+import { getPlatformAccess } from "@/lib/platform-access";
 import { db } from "@/lib/db";
 import { logoutAction } from "@/lib/actions/auth";
 import { TenantSwitcher } from "@/components/TenantSwitcher";
@@ -16,6 +17,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const ctx = await getAppContext();
+  const platformAccess = await getPlatformAccess(ctx.user.id);
   const unreadMessages = await db.notification.count({
     where: { tenantId: ctx.tenant.id, userId: ctx.user.id, readAt: null },
   });
@@ -70,7 +72,7 @@ export default async function DashboardLayout({
         <div className="flex-1 overflow-y-auto pr-1">
           <SidebarNav
             role={ctx.role}
-            isSuperAdmin={ctx.user.isSuperAdmin}
+            platformAdmin={platformAccess.canAccess}
             unreadCount={unreadMessages}
           />
         </div>
@@ -128,7 +130,7 @@ export default async function DashboardLayout({
           <div className="flex min-w-0 items-center gap-2">
             <MobileNav
               role={ctx.role}
-              isSuperAdmin={ctx.user.isSuperAdmin}
+              platformAdmin={platformAccess.canAccess}
               unreadCount={unreadMessages}
               tenantName={ctx.tenant.name}
               userName={ctx.user.name}

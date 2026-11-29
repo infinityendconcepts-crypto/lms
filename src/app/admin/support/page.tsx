@@ -5,6 +5,7 @@ import {
   adminReplySupportTicketAction,
   adminUpdateSupportTicketAction,
 } from "@/lib/actions/support";
+import { platformUsersWithPermission, requirePlatformAdmin } from "@/lib/platform-access";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { formatDate, timeAgo } from "@/lib/utils";
@@ -35,6 +36,7 @@ export default async function AdminSupportPage({
 }: {
   searchParams: Promise<{ ticket?: string; status?: string; saved?: string; error?: string }>;
 }) {
+  await requirePlatformAdmin("platform.support.manage");
   const sp = await searchParams;
   const filter = STATUSES.includes(sp.status ?? "") ? sp.status! : "";
 
@@ -53,11 +55,7 @@ export default async function AdminSupportPage({
         },
       },
     }),
-    db.user.findMany({
-      where: { isSuperAdmin: true },
-      select: { id: true, name: true, email: true },
-      orderBy: { name: "asc" },
-    }),
+    platformUsersWithPermission("platform.support.manage"),
     db.supportTicket.count(),
     db.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS", "WAITING"] } } }),
   ]);

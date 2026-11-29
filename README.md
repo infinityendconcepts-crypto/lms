@@ -187,20 +187,30 @@ admin area has a persistent side menu; `/admin` redirects to the overview.
   workspace health alerts, with level/source filters and search.
 - **Workspaces** (`/admin/workspaces`) creates workspaces, edits details and subscriptions, extends
   trials and suspends/restores access.
-- **Payments & billing** (`/admin/billing`) configures PayPal, bank transfer and Yoco channels,
-  recurring billing defaults, trial length and invoice due days, then confirms or rejects payments.
+- **Payments & billing** (`/admin/billing`) uses tabs for gateway/default settings, payment-request
+  confirmation and issued invoices. Invoices can be created, edited, deleted and marked paid, unpaid
+  or void.
 - **Plans & promotions** (`/admin/plans`) manages plan definitions, billing intervals, promo codes and
   the site ribbon.
-- **People** (`/admin/people`) toggles super-admin access.
+- **Team & roles** (`/admin/team`) replaces the old People page. It assigns platform roles, manages a
+  permission catalogue with role CRUD, and schedules time-based cover when someone is off or on leave.
+  `/admin/people` redirects here.
+- **Settings** (`/admin/settings`) stores platform-wide SMTP delivery. Passwords are encrypted with
+  `AI_SECRET`/`AUTH_SECRET` and are never shown again.
 - **Email outbox** (`/admin/outbox`) inspects the most recent messages.
 
 Workspace users get **Support** in the dashboard sidebar (`/dashboard/support`) where they can open
-requests, reply, close/reopen them and see platform responses. New tickets email every super admin;
+requests, reply, close/reopen them and see platform responses. New tickets email everyone with
+support permission;
 public admin replies create an in-app notification and email the requester. Internal notes stay
 inside the support desk.
 
-All admin mutations are audited and require a super-admin session. Operational errors and warnings
-are persisted to `SystemLog` so they can be reviewed after the fact.
+Platform access is permission-based: super admins keep full access, while roles such as Billing
+manager, Support lead, Operations and Auditor grant only the areas they need. Permission checks run
+inside every Server Action as well as on pages. Time-boxed delegations add a role to a stand-in only
+while the cover window is active, so leave cover expires automatically. All admin mutations are
+audited. Operational errors and warnings are persisted to `SystemLog` so they can be reviewed after
+the fact.
 
 ## Payment confirmation workflow
 
@@ -210,7 +220,7 @@ Workspace owners choose a plan, billing interval and one of the enabled gateways
 the payment link, bank details and gateway instructions come from the platform configuration. No
 money is charged automatically.
 
-When the money arrives, a super admin confirms the payment in `/admin/billing`. That activates the
+When the money arrives, a user with billing permission confirms the payment in `/admin/billing`. That activates the
 subscription for one full interval, clears the trial and notifies the workspace owners by email and
 in-app notification. Rejecting the payment marks the subscription past due. Both paths are audited
 and visible in the admin logs; workspace owners can add a note or cancel the request from their
@@ -254,8 +264,9 @@ npm run db:studio  # Prisma Studio
 - The datasource uses PostgreSQL for both local development and production.
   All IDs and enums are string-based.
 - Set strong `AUTH_SECRET` and `AI_SECRET` values.
-- Configure a transactional email provider with `SMTP_*` env vars, or per workspace under
-  Settings → Email delivery. Workspace settings override the platform defaults and use them
-  as a fallback; without either, email is written to the in-app outbox.
+- Configure a transactional email provider in Platform admin → Settings, with `SMTP_*` env vars as
+  a fallback, or per workspace under Settings → Email delivery. Resolution order is workspace SMTP,
+  platform SMTP, environment SMTP, then the in-app outbox. Workspace settings can override the
+  transport while inheriting platform credentials.
 - Uploaded files live under `storage/uploads` by default. Use object storage and a CDN in
   production.

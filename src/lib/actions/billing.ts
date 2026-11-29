@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { appUrl, sendEmail } from "@/lib/email";
 import { notifyUsers } from "@/lib/notify";
 import { logError } from "@/lib/log";
+import { platformUsersWithPermission } from "@/lib/platform-access";
 import { randomSuffix } from "@/lib/utils";
 import {
   PLANS,
@@ -33,10 +34,7 @@ async function emailPlatformAdmins(input: {
   subject: string;
   body: string;
 }) {
-  const admins = await db.user.findMany({
-    where: { isSuperAdmin: true },
-    select: { id: true, email: true, name: true },
-  });
+  const admins = await platformUsersWithPermission("platform.billing.manage");
   await Promise.all(
     admins.map(async (admin) => {
       try {

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireSuperAdmin } from "@/lib/tenant";
+import { requirePlatformAdmin } from "@/lib/platform-access";
 import { audit } from "@/lib/audit";
 import { notifyUsers } from "@/lib/notify";
 import {
@@ -44,7 +44,7 @@ function optionalUrl(formData: FormData, key: string, label: string) {
 }
 
 export async function savePaymentGatewaysAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.billing.manage");
   const current = await getStoredGatewaySettings();
   const next = {} as GatewaySettings;
 
@@ -81,7 +81,7 @@ export async function savePaymentGatewaysAction(formData: FormData) {
 }
 
 export async function saveBillingSettingsAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.billing.manage");
   const current = await getBillingSettings();
   const rawTrialDays = text(formData, "trialDays", 10);
   const rawDueDays = text(formData, "invoiceDueDays", 10);
@@ -121,7 +121,7 @@ export async function saveBillingSettingsAction(formData: FormData) {
 }
 
 export async function reviewPaymentAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.billing.manage");
   const paymentId = text(formData, "paymentId", 100);
   const decision = text(formData, "decision", 20);
   if (decision !== "CONFIRMED" && decision !== "REJECTED") {
@@ -215,7 +215,7 @@ export async function reviewPaymentAction(formData: FormData) {
 }
 
 export async function deletePaymentAction(formData: FormData) {
-  const session = await requireSuperAdmin();
+  const { session } = await requirePlatformAdmin("platform.billing.manage");
   const paymentId = text(formData, "paymentId", 100);
   const payment = await db.payment.findUnique({
     where: { id: paymentId },
