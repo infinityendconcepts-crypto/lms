@@ -12,10 +12,10 @@ export function Logo({
   tenant?: LogoTenant;
   inverted?: boolean;
 }) {
-  const dims = {
-    sm: "size-8 rounded-lg",
-    md: "size-9 rounded-xl",
-    lg: "size-12 rounded-2xl",
+  const markDims = {
+    sm: "size-7",
+    md: "size-8",
+    lg: "size-10",
   }[size];
   const textClass = inverted ? "text-white" : "text-slate-900";
   const accentClass = inverted ? "text-indigo-300" : "text-brand-600";
@@ -25,20 +25,18 @@ export function Logo({
       {tenant ? (
         <WorkspaceLogo tenant={tenant} size={size} />
       ) : (
-        <span
-          className={cn(
-            "relative inline-flex shrink-0 items-center justify-center bg-gradient-to-br from-brand-500 via-brand-600 to-violet-600 font-bold text-white shadow-md shadow-brand-600/25",
-            dims
-          )}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          className={cn("shrink-0", markDims, accentClass)}
+          aria-hidden
         >
-          <svg viewBox="0 0 24 24" fill="none" className="size-[60%]" aria-hidden>
-            <path
-              d="M12 2.5 13.95 9.1 20.5 11.05 13.95 13 12 19.5 10.05 13 3.5 11.05 10.05 9.1 12 2.5Z"
-              fill="currentColor"
-            />
-            <path d="M19 17.5 19.6 19.4 21.5 20 19.6 20.6 19 22.5 18.4 20.6 16.5 20 18.4 19.4 19 17.5Z" fill="currentColor" opacity=".75" />
-          </svg>
-        </span>
+          <path
+            d="M12 2.5 13.95 9.1 20.5 11.05 13.95 13 12 19.5 10.05 13 3.5 11.05 10.05 9.1 12 2.5Z"
+            fill="currentColor"
+          />
+          <path d="M19 17.5 19.6 19.4 21.5 20 19.6 20.6 19 22.5 18.4 20.6 16.5 20 18.4 19.4 19 17.5Z" fill="currentColor" opacity=".75" />
+        </svg>
       )}
       <span
         className={cn(
