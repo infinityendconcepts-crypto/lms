@@ -1,7 +1,6 @@
-import { Megaphone, Plus, Sparkles, Tag, Trash2 } from "lucide-react";
+import { Megaphone, Sparkles, Tag, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import {
-  createPlanAction,
   createPromoCodeAction,
   deletePlanAction,
   deletePromoCodeAction,
@@ -12,13 +11,9 @@ import {
 import { Badge, PanelHeader, Stat, Tabs } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ActionNotice } from "@/components/admin/ActionNotice";
-import {
-  BILLING_INTERVALS,
-  BILLING_INTERVAL_LABELS,
-  CURRENCIES,
-  priceForInterval,
-  type Plan,
-} from "@/lib/plans";
+import { AddPlanDialog } from "@/components/admin/AddPlanDialog";
+import { PlanFormContents } from "@/components/admin/PlanFormFields";
+import { BILLING_INTERVAL_LABELS, priceForInterval } from "@/lib/plans";
 import { getDefaultPlan, getPlanCatalog } from "@/lib/plan-catalog";
 import { getSystemRibbon } from "@/lib/system-ribbon";
 import { requirePlatformAdmin } from "@/lib/platform-access";
@@ -47,183 +42,6 @@ function storageLabel(mb: number) {
   return mb >= 1024 ? `${Math.round((mb / 1024) * 10) / 10} GB` : `${mb} MB`;
 }
 
-function PlanFormContents({ plan, idPrefix }: { plan?: Plan; idPrefix: string }) {
-  const field = (name: string) => `${idPrefix}-${name}`;
-  return (
-    <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2">
-          <label className="label" htmlFor={field("name")}>Plan name</label>
-          <input
-            id={field("name")}
-            name="name"
-            required
-            maxLength={60}
-            defaultValue={plan?.name ?? ""}
-            placeholder="Premium"
-            className="input"
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label className="label" htmlFor={field("tagline")}>Tagline</label>
-          <input
-            id={field("tagline")}
-            name="tagline"
-            required
-            maxLength={240}
-            defaultValue={plan?.tagline ?? ""}
-            placeholder="Who this plan is for"
-            className="input"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor={field("price")}>Fallback monthly price</label>
-          <input
-            id={field("price")}
-            name="price"
-            type="number"
-            min={0}
-            max={1_000_000}
-            step="0.01"
-            required
-            defaultValue={plan?.price ?? 0}
-            className="input"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor={field("billingInterval")}>Default interval</label>
-          <select
-            id={field("billingInterval")}
-            name="billingInterval"
-            defaultValue={plan?.billingInterval ?? "MONTHLY"}
-            className="select"
-          >
-            {BILLING_INTERVALS.map((interval) => (
-              <option key={interval} value={interval}>
-                {BILLING_INTERVAL_LABELS[interval]}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor={field("seats")}>Learner seats</label>
-          <input
-            id={field("seats")}
-            name="seats"
-            placeholder="unlimited"
-            defaultValue={plan?.seats === null || plan === undefined ? "unlimited" : plan.seats}
-            className="input"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor={field("courses")}>Courses</label>
-          <input
-            id={field("courses")}
-            name="courses"
-            placeholder="unlimited"
-            defaultValue={plan?.courses === null || plan === undefined ? "unlimited" : plan.courses}
-            className="input"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor={field("storageMb")}>Storage (MB)</label>
-          <input
-            id={field("storageMb")}
-            name="storageMb"
-            type="number"
-            min={1}
-            max={10_000_000}
-            required
-            defaultValue={plan?.storageMb ?? 2048}
-            className="input"
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor={field("perCurrency")}>
-            Per-currency monthly prices
-          </label>
-          <div id={field("perCurrency")} className="grid grid-cols-4 gap-1">
-            {CURRENCIES.map((code) => (
-              <input
-                key={code}
-                name={`price_${code}`}
-                type="number"
-                min={0}
-                max={1_000_000}
-                step="0.01"
-                placeholder={code}
-                defaultValue={plan?.prices?.[code] ?? ""}
-                aria-label={`${plan?.name ?? "Plan"} price in ${code}`}
-                className="input px-1.5 text-center text-[11px]"
-              />
-            ))}
-          </div>
-        </div>
-        <div className="sm:col-span-2 lg:col-span-4">
-          <label className="label" htmlFor={field("features")}>
-            Feature bullets <span className="font-normal text-slate-400">(one per line)</span>
-          </label>
-          <textarea
-            id={field("features")}
-            name="features"
-            rows={3}
-            required
-            defaultValue={plan?.features.join("\n") ?? ""}
-            className="textarea font-sans text-[12px]"
-          />
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
-        <label className="flex items-center gap-1.5">
-          <input
-            name="isActive"
-            type="checkbox"
-            defaultChecked={plan?.isActive ?? true}
-            className="size-3.5 accent-brand-600"
-          />
-          Visible to workspaces
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input
-            name="isFeatured"
-            type="checkbox"
-            defaultChecked={plan?.isFeatured ?? false}
-            className="size-3.5 accent-brand-600"
-          />
-          Featured / most popular
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input
-            name="customBranding"
-            type="checkbox"
-            defaultChecked={plan?.customBranding ?? false}
-            className="size-3.5 accent-brand-600"
-          />
-          Custom branding
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input
-            name="api"
-            type="checkbox"
-            defaultChecked={plan?.api ?? false}
-            className="size-3.5 accent-brand-600"
-          />
-          API access
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input
-            name="sso"
-            type="checkbox"
-            defaultChecked={plan?.sso ?? false}
-            className="size-3.5 accent-brand-600"
-          />
-          SSO
-        </label>
-      </div>
-    </>
-  );
-}
 
 export default async function Page({
   searchParams,
@@ -306,14 +124,22 @@ export default async function Page({
             />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="card overflow-hidden">
-              <PanelHeader
-                icon={<Tag className="size-4" />}
-                title="Plan catalogue"
-                description="Edit limits, pricing and visibility. Expand a plan to change its details."
-              />
-              <div className="space-y-3 p-4">
+          <div className="card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+              <div className="flex items-start gap-3">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
+                  <Tag className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">Plan catalogue</h3>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Edit limits, pricing and visibility. Expand a plan to change its details.
+                  </p>
+                </div>
+              </div>
+              <AddPlanDialog />
+            </div>
+            <div className="space-y-3 p-4">
                 {plans.map((plan) => (
                   <details
                     key={plan.id}
@@ -408,38 +234,7 @@ export default async function Page({
                 ))}
               </div>
             </div>
-
-            <div className="card overflow-hidden xl:sticky xl:top-20">
-              <PanelHeader
-                icon={<Plus className="size-4" />}
-                title="Add a plan"
-                description="Create a new plan for signup and workspace billing."
-              />
-              <form action={createPlanAction} className="space-y-4 p-4">
-                <TabInput tab="plans" />
-                <div>
-                  <label className="label" htmlFor="new-plan-key">
-                    Plan ID <span className="font-normal text-slate-400">(optional)</span>
-                  </label>
-                  <input
-                    id="new-plan-key"
-                    name="key"
-                    maxLength={40}
-                    placeholder="Generated from the name"
-                    className="input uppercase"
-                  />
-                  <p className="mt-1 text-[10px] text-slate-400">
-                    Letters, numbers and hyphens. Leave blank to generate it.
-                  </p>
-                </div>
-                <PlanFormContents idPrefix="new-plan" />
-                <SubmitButton pendingText="Creating plan…" className="w-full">
-                  <Plus className="size-3.5" /> Create plan
-                </SubmitButton>
-              </form>
-            </div>
           </div>
-        </div>
       )}
 
       {tab === "promotions" && (
