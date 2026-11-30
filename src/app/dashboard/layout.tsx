@@ -9,7 +9,8 @@ import { Logo } from "@/components/Logo";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
 import { Avatar } from "@/components/ui";
 import { MobileNav, SidebarNav } from "@/components/dashboard/SidebarNav";
-import { planFor, trialDaysLeft } from "@/lib/plans";
+import { trialDaysLeft } from "@/lib/plans";
+import { getPlan } from "@/lib/plan-catalog";
 
 export default async function DashboardLayout({
   children,
@@ -21,7 +22,7 @@ export default async function DashboardLayout({
   const unreadMessages = await db.notification.count({
     where: { tenantId: ctx.tenant.id, userId: ctx.user.id, readAt: null },
   });
-  const plan = planFor(ctx.tenant.subscription?.plan ?? "STARTER");
+  const plan = await getPlan(ctx.tenant.subscription?.plan ?? "STARTER");
   const trialLeft =
     ctx.tenant.subscription?.status === "TRIALING"
       ? trialDaysLeft(ctx.tenant.subscription.currentPeriodEnd)

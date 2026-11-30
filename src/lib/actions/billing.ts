@@ -11,7 +11,6 @@ import { logError } from "@/lib/log";
 import { platformUsersWithPermission } from "@/lib/platform-access";
 import { randomSuffix } from "@/lib/utils";
 import {
-  PLANS,
   addBillingInterval,
   currencyFor,
   isBillingInterval,
@@ -19,7 +18,6 @@ import {
   priceForInterval,
   type BillingInterval,
   type PaymentGateway,
-  type PlanId,
 } from "@/lib/plans";
 import { getPlan } from "@/lib/plan-catalog";
 import { normalizePromoCode, recordPromoRedemption, resolvePromo } from "@/lib/promos";
@@ -85,13 +83,14 @@ async function nextInvoiceNumber() {
  */
 export async function selectPlanAction(formData: FormData) {
   const ctx = await requireTenant("OWNER");
-  const planId = String(formData.get("plan") ?? "") as PlanId;
-  if (!(planId in PLANS)) billingError("Unknown plan");
+  const planId = String(formData.get("plan") ?? "").trim();
 
-  const [settings, gateways] = await Promise.all([
+  const [settings, gateways, plan] = await Promise.all([
     getBillingSettings(),
     getPublicGatewaySettings(),
+    getPlan(planId),
   ]);
+  if (plan.id !== planId || !plan.isActive) billingError("Unknown plan");
   const rawInterval = String(formData.get("interval") ?? settings.defaultInterval);
   const interval: BillingInterval =
     isBillingInterval(rawInterval) &&
@@ -105,7 +104,6 @@ export async function selectPlanAction(formData: FormData) {
   }
   const gateway: PaymentGateway = rawGateway;
 
-  const plan = await getPlan(planId);
   const currency = currencyFor(ctx.tenant.currency);
   const code = normalizePromoCode(String(formData.get("promoCode") ?? ""));
   const { promo, error } = code

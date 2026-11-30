@@ -966,10 +966,39 @@ model CourseEligibility {
 // Commercial
 // ─────────────────────────────────────────────────────────────
 
+/**
+ * Platform-owned plan catalogue. Workspace billing, signup, onboarding and
+ * platform workspace management all read these rows. Subscription/payment
+ * records keep the plan key as a string so historical invoices stay intact.
+ */
+model Plan {
+  key              String   @id
+  name             String
+  tagline          String   @default("")
+  price            Float    @default(0)
+  prices           String   @default("{}") // JSON map of currency -> monthly price
+  billingInterval  String   @default("MONTHLY")
+  seats            Int?
+  courses          Int?
+  storageMb        Int      @default(2048)
+  customBranding   Boolean  @default(false)
+  api              Boolean  @default(false)
+  sso              Boolean  @default(false)
+  features         String   @default("[]") // JSON string list
+  isActive         Boolean  @default(true) // hidden from workspace plan selection when false
+  isFeatured       Boolean  @default(false) // highlighted as most popular
+  isDefault        Boolean  @default(false) // protected fallback plan (STARTER)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
 model Subscription {
   id                   String    @id @default(cuid())
   tenantId             String    @unique
-  plan                 String    @default("STARTER") // STARTER | GROWTH | SCALE
+  plan                 String    @default("STARTER") // snapshot of the catalogue key at selection time
   seats                Int       @default(50)
   status               String    @default("ACTIVE") // TRIALING | ACTIVE | PENDING_PAYMENT | PAST_DUE | CANCELED
   billingInterval      String    @default("MONTHLY") // MONTHLY | QUARTERLY | ANNUAL

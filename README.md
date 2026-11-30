@@ -208,14 +208,21 @@ admin area has a persistent side menu; `/admin` redirects to the overview.
 - **Payments & billing** (`/admin/billing`) uses tabs for gateway/default settings, payment-request
   confirmation and issued invoices. Invoices can be created, edited, deleted and marked paid, unpaid
   or void.
-- **Plans & promotions** (`/admin/plans`) manages plan definitions, billing intervals, promo codes and
-  the site ribbon.
+- **Plans & promotions** (`/admin/plans`) manages the shared plan catalogue: add, edit, hide and
+  delete plans, set prices/limits/features, billing intervals and the featured plan, and manage promo
+  codes and the site ribbon.
 - **Team & roles** (`/admin/team`) replaces the old People page. It assigns platform roles, manages a
   permission catalogue with role CRUD, and schedules time-based cover when someone is off or on leave.
   `/admin/people` redirects here.
 - **Settings** (`/admin/settings`) stores platform-wide SMTP delivery. Passwords are encrypted with
   `AI_SECRET`/`AUTH_SECRET` and are never shown again.
 - **Email outbox** (`/admin/outbox`) inspects the most recent messages.
+
+Plans are database-backed and are the single source for signup, workspace billing and platform
+workspace management. The protected **Starter** plan cannot be deleted; deleting another plan moves
+its workspaces to Starter and clears their saved effective price while keeping payment history.
+Plan-scoped promo codes are paused and unscoped when their plan is deleted, so an admin must review
+them before they can apply to any plan again.
 
 Workspace users get **Support** in the dashboard sidebar (`/dashboard/support`) where they can open
 requests, reply, close/reopen them and see platform responses. New tickets email everyone with

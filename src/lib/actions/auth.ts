@@ -19,14 +19,9 @@ import {
 import { hashPassword, newToken, tokenHash, verifyPassword } from "@/lib/password";
 import { audit } from "@/lib/audit";
 import { appUrl, sendEmail } from "@/lib/email";
-import {
-  DEFAULT_CURRENCY,
-  PLANS,
-  priceFor,
-  type PlanId,
-} from "@/lib/plans";
+import { DEFAULT_CURRENCY, priceFor } from "@/lib/plans";
 import { getBillingSettings } from "@/lib/billing-config";
-import { getPlan } from "@/lib/plan-catalog";
+import { getDefaultPlan, getPlan } from "@/lib/plan-catalog";
 import { normalizePromoCode, recordPromoRedemption, resolvePromo } from "@/lib/promos";
 import { randomSuffix, slugify } from "@/lib/utils";
 
@@ -190,8 +185,12 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
   }
 
   const passwordHash = await hashPassword(parsedPassword.data);
-  const requestedPlan = String(formData.get("plan") ?? "GROWTH") as PlanId;
-  const plan = requestedPlan in PLANS ? await getPlan(requestedPlan) : await getPlan("GROWTH");
+  const requestedPlan = String(formData.get("plan") ?? "").trim();
+  const requested = requestedPlan ? await getPlan(requestedPlan) : null;
+  const plan =
+    requested && requested.id === requestedPlan && requested.isActive
+      ? requested
+      : await getDefaultPlan();
   const code = normalizePromoCode(String(formData.get("promoCode") ?? ""));
   const { promo, error: promoError } = code
     ? await resolvePromo(code, plan, DEFAULT_CURRENCY)

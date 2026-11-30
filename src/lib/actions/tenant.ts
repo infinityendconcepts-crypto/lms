@@ -18,15 +18,9 @@ import {
   type WorkspaceSmtpSettings,
 } from "@/lib/tenant-settings";
 import { randomSuffix, slugify } from "@/lib/utils";
-import {
-  DEFAULT_CURRENCY,
-  PLANS,
-  currencyFor,
-  priceFor,
-  type PlanId,
-} from "@/lib/plans";
+import { DEFAULT_CURRENCY, currencyFor, priceFor } from "@/lib/plans";
 import { getBillingSettings } from "@/lib/billing-config";
-import { getPlan } from "@/lib/plan-catalog";
+import { getDefaultPlan, getPlan } from "@/lib/plan-catalog";
 import { normalizePromoCode, recordPromoRedemption, resolvePromo } from "@/lib/promos";
 import { isMonitorType, monitorType } from "@/lib/monitor";
 
@@ -463,8 +457,12 @@ export async function createWorkspaceAction(formData: FormData) {
     if (!clash) break;
     slug = `${base}-${randomSuffix()}`;
   }
-  const requestedPlan = String(formData.get("plan") ?? "GROWTH") as PlanId;
-  const plan = requestedPlan in PLANS ? await getPlan(requestedPlan) : await getPlan("GROWTH");
+  const requestedPlan = String(formData.get("plan") ?? "").trim();
+  const requested = requestedPlan ? await getPlan(requestedPlan) : null;
+  const plan =
+    requested && requested.id === requestedPlan && requested.isActive
+      ? requested
+      : await getDefaultPlan();
   const code = normalizePromoCode(String(formData.get("promoCode") ?? ""));
   const { promo, error } = code
     ? await resolvePromo(code, plan, DEFAULT_CURRENCY)

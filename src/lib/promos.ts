@@ -7,6 +7,7 @@ import {
   type Currency,
   type Plan,
 } from "@/lib/plans";
+import { getPlan } from "@/lib/plan-catalog";
 
 export const PROMO_KINDS = ["PERCENT", "FIXED"] as const;
 export type PromoKind = (typeof PROMO_KINDS)[number];
@@ -46,7 +47,8 @@ export async function resolvePromo(
     return { error: "That promo code has expired." };
   }
   if (row.planId && row.planId !== plan.id) {
-    return { error: `That code only applies to the ${row.planId.toLowerCase()} plan.` };
+    const scopedPlan = await getPlan(row.planId);
+    return { error: `That code only applies to the ${scopedPlan.name} plan.` };
   }
   if (row.maxRedemptions !== null && row.redeemedCount >= row.maxRedemptions) {
     return { error: "That promo code has been fully redeemed." };

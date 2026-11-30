@@ -8,6 +8,7 @@ import {
   DEFAULT_CURRENCY,
   currencyFor,
   isBillingInterval,
+  PLANS,
   priceFor,
   type Currency,
 } from "@/lib/plans";
@@ -61,11 +62,14 @@ export async function getAdminOverview() {
     getPlanCatalog(),
   ]);
 
+  const planValues = Object.values(planCatalog);
+  const fallbackPlan = planCatalog.STARTER ?? planValues[0] ?? PLANS.STARTER;
+
   const mrrByCurrency = tenants.reduce<Partial<Record<Currency, number>>>((sums, tenant) => {
     const subscription = tenant.subscription;
     if (!subscription || subscription.status !== "ACTIVE" || tenant.suspended) return sums;
     const currency = currencyFor(tenant.currency);
-    const plan = planCatalog[subscription.plan as keyof typeof planCatalog] ?? planCatalog.STARTER;
+    const plan = planCatalog[subscription.plan] ?? fallbackPlan;
     const interval = isBillingInterval(subscription.billingInterval)
       ? subscription.billingInterval
       : "MONTHLY";
@@ -84,7 +88,7 @@ export async function getAdminOverview() {
       display: formatMoney(amount, currency, { decimals: 0 }),
     }));
 
-  const planIds = Object.keys(planCatalog) as (keyof typeof planCatalog)[];
+  const planIds = Object.keys(planCatalog);
   const planDistribution = planIds.map((id) => ({
     id,
     name: planCatalog[id].name,

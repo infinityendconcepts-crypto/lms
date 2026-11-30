@@ -1,4 +1,8 @@
-export type PlanId = "STARTER" | "GROWTH" | "SCALE";
+import { slugify } from "@/lib/utils";
+
+/** Plan keys are DB-backed catalogue keys. STARTER is the protected fallback. */
+export type PlanId = string;
+export const DEFAULT_PLAN_ID = "STARTER";
 
 export const CURRENCIES = ["ZAR", "USD", "EUR", "GBP"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -60,7 +64,7 @@ export function currencyFor(value: string | null | undefined): Currency {
 export type PlanPrices = Partial<Record<Currency, number>>;
 
 export type Plan = {
-  id: PlanId;
+  id: string;
   name: string;
   /** Fallback monthly price, used when a currency has no explicit override. */
   price: number;
@@ -74,13 +78,17 @@ export type Plan = {
   api: boolean;
   sso: boolean;
   features: string[];
+  isActive: boolean;
+  isFeatured: boolean;
+  isDefault: boolean;
+  sortOrder: number;
 };
 
-/** Super-admin edits are stored as partial overrides over these compile-time defaults. */
-export type PlanOverride = Partial<Omit<Plan, "id">>;
-export type PlanOverrides = Partial<Record<PlanId, PlanOverride>>;
+/** Legacy stored edits, merged into the built-in defaults when seeding the DB catalogue. */
+export type PlanOverride = Partial<Omit<Plan, "id" | "isDefault" | "sortOrder">>;
+export type PlanOverrides = Record<string, PlanOverride>;
 
-export const PLANS: Record<PlanId, Plan> = {
+export const PLANS: Record<string, Plan> = {
   STARTER: {
     id: "STARTER",
     name: "Starter",
@@ -101,6 +109,10 @@ export const PLANS: Record<PlanId, Plan> = {
       "Document, video & PDF lessons",
       "Email support",
     ],
+    isActive: true,
+    isFeatured: false,
+    isDefault: true,
+    sortOrder: 0,
   },
   GROWTH: {
     id: "GROWTH",
@@ -122,6 +134,10 @@ export const PLANS: Record<PlanId, Plan> = {
       "CSV gradebook export",
       "Priority support",
     ],
+    isActive: true,
+    isFeatured: true,
+    isDefault: false,
+    sortOrder: 1,
   },
   SCALE: {
     id: "SCALE",
@@ -143,20 +159,30 @@ export const PLANS: Record<PlanId, Plan> = {
       "Audit log retention",
       "Dedicated onboarding",
     ],
+    isActive: true,
+    isFeatured: false,
+    isDefault: false,
+    sortOrder: 2,
   },
 };
 
 export const PLAN_LIST = Object.values(PLANS);
 
 export function planFor(plan: string): Plan {
-  return PLANS[(plan as PlanId) in PLANS ? (plan as PlanId) : "STARTER"];
+  return PLANS[plan] ?? PLANS[DEFAULT_PLAN_ID];
 }
 
-/** Merge stored platform overrides over the built-in plan catalogue. */
-export function applyPlanOverrides(overrides: PlanOverrides): Record<PlanId, Plan> {
-  const catalog = {} as Record<PlanId, Plan>;
-  for (const id of Object.keys(PLANS) as PlanId[]) {
-    catalog[id] = { ...PLANS[id], ...(overrides[id] ?? {}), id };
+/** Merge legacy stored overrides over the built-in plan defaults. */
+export function applyPlanOverrides(overrides: PlanOverrides): Record<string, Plan> {
+  const catalog: Record<string, Plan> = {};
+  for (const [id, base] of Object.entries(PLANS)) {
+    catalog[id] = {
+      ...base,
+      ...(overrides[id] ?? {}),
+      id,
+      isActive: true,
+      isDefault: id === DEFAULT_PLAN_ID,
+    };
   }
   return catalog;
 }
@@ -185,4 +211,13 @@ export function trialDaysLeft(endsAt: Date | null | undefined) {
 
 export function limitLabel(limit: number | null) {
   return limit === null ? "Unlimited" : String(limit);
+}
+
+/** Build a stable uppercase catalogue key from an admin-supplied name. */
+export function planKeyFromName(value: string) {
+  return slugify(value).toUpperCase().slice(0, 40) || "PLAN";
+}
+
+export function isValidPlanKey(value: string) {
+  return /^[A-Z0-9][A-Z0-9-]{0,39}$/.test(value);
 }

@@ -407,7 +407,7 @@ export default async function BillingPage({
                 current ? "ring-2 ring-brand-500" : ""
               }`}
             >
-              {plan.id === "GROWTH" && !current && (
+              {plan.isFeatured && !current && (
                 <span className="absolute top-4 right-4 rounded-full bg-brand-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
                   Popular
                 </span>

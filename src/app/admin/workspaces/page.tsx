@@ -35,7 +35,7 @@ import {
   priceForInterval,
   trialDaysLeft,
 } from "@/lib/plans";
-import { getPlanCatalog } from "@/lib/plan-catalog";
+import { getDefaultPlan, getPlanCatalog } from "@/lib/plan-catalog";
 import { requirePlatformAdmin } from "@/lib/platform-access";
 import { formatDate, formatMoney } from "@/lib/utils";
 
@@ -49,7 +49,7 @@ export default async function Page({
 }) {
   await requirePlatformAdmin("platform.workspaces.manage");
   const sp = await searchParams;
-  const [tenants, planCatalog] = await Promise.all([
+  const [tenants, planCatalog, defaultPlan] = await Promise.all([
     db.tenant.findMany({
       include: {
         subscription: true,
@@ -58,6 +58,7 @@ export default async function Page({
       orderBy: { createdAt: "asc" },
     }),
     getPlanCatalog(),
+    getDefaultPlan(),
   ]);
   const plans = Object.values(planCatalog);
   return (
@@ -156,7 +157,12 @@ export default async function Page({
                     <label className="label" htmlFor="admin-workspace-plan">
                       Plan
                     </label>
-                    <select id="admin-workspace-plan" name="plan" defaultValue="GROWTH" className="select">
+                    <select
+                      id="admin-workspace-plan"
+                      name="plan"
+                      defaultValue={defaultPlan.id}
+                      className="select"
+                    >
                       {plans.map((plan) => (
                         <option key={plan.id} value={plan.id}>
                           {plan.name} ·{" "}
@@ -189,8 +195,7 @@ export default async function Page({
 
           <div className="space-y-2">
             {tenants.map((tenant) => {
-              const plan =
-                planCatalog[tenant.subscription?.plan as keyof typeof planCatalog] ?? planCatalog.STARTER;
+              const plan = planCatalog[tenant.subscription?.plan ?? ""] ?? defaultPlan;
               const days = trialDaysLeft(tenant.trialEndsAt);
               const showTrial = days > 0 && (tenant.subscription?.status ?? "TRIALING") === "TRIALING";
               return (
@@ -258,7 +263,7 @@ export default async function Page({
                         <input type="hidden" name="tenantId" value={tenant.id} />
                         <select
                           name="plan"
-                          defaultValue={tenant.subscription?.plan ?? "STARTER"}
+                          defaultValue={tenant.subscription?.plan ?? defaultPlan.id}
                           className="select h-8 w-28 py-0 text-[11px]"
                           aria-label={`Plan for ${tenant.name}`}
                         >
@@ -437,7 +442,7 @@ export default async function Page({
                             <select
                               id={`sub-plan-${tenant.id}`}
                               name="plan"
-                              defaultValue={tenant.subscription?.plan ?? "STARTER"}
+                              defaultValue={tenant.subscription?.plan ?? defaultPlan.id}
                               className="select"
                             >
                               {plans.map((plan) => (

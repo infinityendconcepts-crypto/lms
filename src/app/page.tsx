@@ -553,13 +553,13 @@ export default async function LandingPage({
               </h2>
               <p className="mt-3 text-[15px] leading-7 text-slate-600">
                 Every plan includes courses, lessons, assessments, grading, analytics and secure learning materials.
-                Start with a 14-day Growth trial.
+                Start with a 14-day trial.
               </p>
             </div>
           </Reveal>
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
             {plans.map((plan, i) => {
-              const featured = plan.id === "GROWTH";
+              const featured = plan.isFeatured;
               return (
                 <Reveal key={plan.id} variant="tilt-up" delay={([0, 100, 200] as const)[i] ?? 0}>
                   <div
@@ -601,7 +601,7 @@ export default async function LandingPage({
           </div>
           <p className="mt-5 text-center text-[11px] text-slate-500">
             Need district procurement, invoices or SSO?{" "}
-            <span className="font-semibold text-slate-700">Talk to us about Scale.</span>
+            <span className="font-semibold text-slate-700">Talk to us about a custom plan.</span>
           </p>
         </div>
       </section>
