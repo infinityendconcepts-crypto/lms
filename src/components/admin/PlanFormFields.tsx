@@ -96,11 +96,11 @@ export function PlanFormContents({ plan, idPrefix }: { plan?: Plan; idPrefix: st
             className="input"
           />
         </div>
-        <div>
+        <div className="sm:col-span-2 lg:col-span-4">
           <label className="label" htmlFor={field("perCurrency")}>
             Per-currency monthly prices
           </label>
-          <div id={field("perCurrency")} className="grid grid-cols-4 gap-1">
+          <div id={field("perCurrency")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {CURRENCIES.map((code) => (
               <input
                 key={code}
@@ -112,7 +112,7 @@ export function PlanFormContents({ plan, idPrefix }: { plan?: Plan; idPrefix: st
                 placeholder={code}
                 defaultValue={plan?.prices?.[code] ?? ""}
                 aria-label={`${plan?.name ?? "Plan"} price in ${code}`}
-                className="input px-1.5 text-center text-[11px]"
+                className="input text-sm"
               />
             ))}
           </div>
