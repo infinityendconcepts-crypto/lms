@@ -30,6 +30,7 @@ import { Marquee } from "@/components/Marquee";
 import { MathText } from "@/components/MathText";
 import { Reveal } from "@/components/Reveal";
 import { demoLoginAction } from "@/lib/actions/auth";
+import { getFrontendContent } from "@/lib/frontend-content";
 import { DEFAULT_CURRENCY, priceFor } from "@/lib/plans";
 import { getPlanList } from "@/lib/plan-catalog";
 import { QUESTION_META, type QuestionType } from "@/lib/questions";
@@ -47,46 +48,37 @@ const TYPE_ICONS: Record<QuestionType, typeof Sigma> = {
   MATCHING: Link2,
 };
 
-const DOCS = ["PDF", "DOCX", "PPTX", "XLSX", "CSV", "MD", "TXT", "PNG", "JPG", "SVG", "MP4", "MP3", "ZIP"];
-
 export default async function LandingPage({
   searchParams,
 }: {
   searchParams: Promise<{ promo?: string }>;
 }) {
   const sp = await searchParams;
-  const plans = await getPlanList();
+  const [plans, content] = await Promise.all([getPlanList(), getFrontendContent()]);
   const promo = String(sp.promo ?? "").trim().toUpperCase();
+  const home = content.home;
+  const brandName = [content.site.productName, content.site.productSuffix].filter(Boolean).join(" ");
+  const logoProps = { name: content.site.productName, accent: content.site.productSuffix };
   return (
     <div className="bg-white text-slate-900">
       <header className="sticky top-0 z-50 border-b border-slate-100 bg-white/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/">
-            <Logo />
+            <Logo {...logoProps} />
           </Link>
           <nav className="hidden items-center gap-7 text-[13px] font-medium text-slate-600 md:flex">
-            <a href="#features" className="transition hover:text-slate-900">
-              Features
-            </a>
-            <a href="#questions" className="transition hover:text-slate-900">
-              Question types
-            </a>
-            <a href="#authoring" className="transition hover:text-slate-900">
-              Authoring & grading
-            </a>
-            <a href="#tenancy" className="transition hover:text-slate-900">
-              For schools
-            </a>
-            <a href="#pricing" className="transition hover:text-slate-900">
-              Pricing
-            </a>
+            {content.site.nav.map((link) => (
+              <a key={`${link.label}-${link.href}`} href={link.href} className="transition hover:text-slate-900">
+                {link.label}
+              </a>
+            ))}
           </nav>
           <div className="flex items-center gap-2">
             <Link href="/login" className="btn-ghost btn-sm hidden sm:inline-flex">
-              Sign in
+              {content.site.signInLabel}
             </Link>
             <Link href="/signup" className="btn-primary btn-sm">
-              Start free <ArrowRight className="size-3.5" />
+              {content.site.signUpLabel} <ArrowRight className="size-3.5" />
             </Link>
           </div>
         </div>
@@ -94,7 +86,7 @@ export default async function LandingPage({
 
       {/* Hero */}
       <section className="relative overflow-hidden">
-        <HeroSlideshow />
+        <HeroSlideshow slides={home.hero.slides} />
         <HeroEntrance />
         <div
           aria-hidden
@@ -108,34 +100,32 @@ export default async function LandingPage({
           <div>
             <p data-hero="badge" className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white/70 px-3 py-1 text-[11px] font-semibold tracking-wide text-brand-700 shadow-sm">
               <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
-              MULTI-TENANT LMS · FOR EVERY SUBJECT
+              {home.hero.badge}
             </p>
             <h1 data-hero="title" className="mt-5 text-[42px] leading-[1.05] font-bold tracking-[-0.03em] sm:text-[56px]">
-              A <span className="bg-gradient-to-r from-brand-600 to-violet-600 bg-clip-text text-transparent">flexible LMS</span> for every subject you teach.
+              {home.hero.title}{" "}
+              <span className="bg-gradient-to-r from-brand-600 to-violet-600 bg-clip-text text-transparent">
+                {home.hero.highlight}
+              </span>{" "}
+              {home.hero.suffix}
             </h1>
             <p data-hero="copy" className="mt-5 max-w-xl text-[15px] leading-7 text-slate-600">
-              Launch your own branded academy in minutes. Schools, training teams and independent teachers get
-              isolated workspaces, courses and lessons, nine modern question types, auto and manual grading,
-              analytics, and secure learning materials — with rich content support including math and LaTeX.
+              {home.hero.copy}
             </p>
             <div data-hero="cta" className="mt-7 flex flex-wrap items-center gap-3">
-              <Link href="/signup" className="btn-primary btn-lg">
-                Start 14-day trial <ArrowRight className="size-4" />
+              <Link href={home.hero.primaryHref} className="btn-primary btn-lg">
+                {home.hero.primaryLabel} <ArrowRight className="size-4" />
               </Link>
-              <a href="#demo" className="btn-secondary btn-lg">
-                <Play className="size-4" /> Try the live demo
+              <a href={home.hero.secondaryHref} className="btn-secondary btn-lg">
+                <Play className="size-4" /> {home.hero.secondaryLabel}
               </a>
             </div>
             <div data-hero="trust" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="size-3.5 text-emerald-600" /> No credit card
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="size-3.5 text-emerald-600" /> Your logo & colours
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="size-3.5 text-emerald-600" /> Cancel anytime
-              </span>
+              {home.hero.trust.map((item) => (
+                <span key={item} className="inline-flex items-center gap-1.5">
+                  <Check className="size-3.5 text-emerald-600" /> {item}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -217,17 +207,8 @@ export default async function LandingPage({
       <div className="border-y border-slate-100 bg-white py-5">
         <Marquee
           className="text-sm font-semibold tracking-wide text-slate-500 uppercase"
-          speed={35}
-          items={[
-            "Courses & Lessons",
-            "9 Question Types",
-            "Auto & Manual Grading",
-            "Analytics & Insights",
-            "Multi-Tenant Workspaces",
-            "Secure Learning Materials",
-            "Rich Content & LaTeX",
-            "Your Brand, Your Academy",
-          ]}
+          speed={home.marquee.speed}
+          items={home.marquee.items}
         />
       </div>
 
@@ -236,13 +217,13 @@ export default async function LandingPage({
         <Reveal variant="blur-up">
           <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-6 sm:py-20">
             <p className="text-[11px] font-semibold tracking-[0.14em] text-brand-600 uppercase">
-              Our name, our purpose
+              {home.intro.eyebrow}
             </p>
             <p className="mt-5 text-lg leading-8 text-slate-700 sm:text-xl sm:leading-9">
-              <span className="font-semibold text-slate-900">Nkanyezi means &lsquo;Star&rsquo;</span> — a symbol of brilliance, hope, and limitless potential. We believe that every learner carries a unique light waiting to shine. Through education, innovation, and empowerment, we ignite curiosity, unlock potential, and unveil the star within every learner, inspiring them to shine brighter and reach beyond their dreams.
+              {home.intro.lead}
             </p>
             <p className="mt-6 text-sm font-bold tracking-wide text-brand-700 sm:text-base">
-              NKANYEZI – Unveiling the Star in Every Learner.
+              {home.intro.tagline}
             </p>
           </div>
         </Reveal>
@@ -253,18 +234,17 @@ export default async function LandingPage({
         <Reveal variant="fade-right">
           <div className="max-w-2xl">
             <p className="text-[11px] font-semibold tracking-[0.14em] text-brand-600 uppercase">
-              Everything included
+              {home.features.eyebrow}
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-              A complete academy, not a quiz widget.
+              {home.features.title}
             </h2>
             <p className="mt-3 text-[15px] leading-7 text-slate-600">
-              Courses, lessons, assessments, grading, analytics and billing are already wired
-              together — so you can focus on teaching.
+              {home.features.body}
             </p>
           </div>
         </Reveal>
-        <FeaturesCarousel />
+        <FeaturesCarousel features={home.features.cards} />
       </section>
 
       {/* Questions */}
@@ -274,18 +254,17 @@ export default async function LandingPage({
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-2xl">
                 <p className="text-[11px] font-semibold tracking-[0.14em] text-brand-600 uppercase">
-                  Assessment engine
+                  {home.questions.eyebrow}
                 </p>
                 <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                  Ask better questions.
+                  {home.questions.title}
                 </h2>
                 <p className="mt-3 text-[15px] leading-7 text-slate-600">
-                  Mix formats inside one assessment. Objective types grade themselves; rich types
-                  flow into a manual queue.
+                  {home.questions.body}
                 </p>
               </div>
-              <Link href="/signup" className="btn-secondary btn-sm w-fit">
-                Build your first quiz <ArrowRight className="size-3.5" />
+              <Link href={home.questions.ctaHref} className="btn-secondary btn-sm w-fit">
+                {home.questions.ctaLabel} <ArrowRight className="size-3.5" />
               </Link>
             </div>
           </Reveal>
@@ -321,30 +300,23 @@ export default async function LandingPage({
           <Reveal variant="fade-right">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.14em] text-brand-600 uppercase">
-                Authoring & grading
+                {home.authoring.eyebrow}
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                Create rich learning experiences for any subject.
+                {home.authoring.title}
               </h2>
               <p className="mt-3 text-[15px] leading-7 text-slate-600">
-                Build lessons, quizzes and assessments with flexible content and question formats.
-                Auto-grade objective work, review open responses with rubrics and feedback, and
-                support STEM subjects with built-in math and LaTeX rendering when needed.
+                {home.authoring.body}
               </p>
               <ul className="mt-6 space-y-3">
-                {[
-                  ["Flexible content", "Combine text, images, files and structured lessons for any topic or discipline."],
-                  ["Math & LaTeX support", "Render equations in prompts and answers, with tools for numeric and formula questions."],
-                  ["Auto & manual grading", "Instant results for objective types, plus a focused queue for open-ended and case-study work."],
-                  ["Rubrics & feedback", "Score with criteria, leave per-question feedback, and return work for learner revision."],
-                ].map(([title, body]) => (
-                  <li key={title} className="flex gap-3">
+                {home.authoring.points.map((point) => (
+                  <li key={point.title} className="flex gap-3">
                     <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                       <Check className="size-3" />
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">{title}</p>
-                      <p className="text-[13px] leading-5 text-slate-500">{body}</p>
+                      <p className="text-sm font-semibold text-slate-900">{point.title}</p>
+                      <p className="text-[13px] leading-5 text-slate-500">{point.body}</p>
                     </div>
                   </li>
                 ))}
@@ -393,14 +365,13 @@ export default async function LandingPage({
           <Reveal variant="fade-right">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.14em] text-indigo-300 uppercase">
-                Identity & tenancy
+                {home.tenancy.eyebrow}
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                Rent the platform. Keep your identity.
+                {home.tenancy.title}
               </h2>
               <p className="mt-3 max-w-xl text-[15px] leading-7 text-slate-300">
-                Nkanyezi is built to be white-labelled. Each tenant has its own slug, logo, brand colour,
-                members and subscription. Roles and permissions are enforced on every query.
+                {home.tenancy.body}
               </p>
               <div className="mt-7 grid gap-4 sm:grid-cols-2">
                 {[
@@ -484,25 +455,23 @@ export default async function LandingPage({
           <Reveal variant="fade-right">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.14em] text-brand-600 uppercase">
-                Course materials
+                {home.documents.eyebrow}
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight">
-                Your documents, safely inside your workspace.
+                {home.documents.title}
               </h2>
               <p className="mt-3 text-[15px] leading-7 text-slate-600">
-                Upload worksheets, slide decks, past papers, recordings and datasets. Files are
-                streamed through an authenticated route and scoped to enrolled learners.
+                {home.documents.body}
               </p>
               <div className="mt-5 flex flex-wrap gap-1.5">
-                {DOCS.map((d) => (
+                {home.documents.docTypes.map((d) => (
                   <span key={d} className="chip font-mono text-[10px]">
                     {d}
                   </span>
                 ))}
               </div>
               <p className="mt-4 flex items-center gap-2 text-xs text-slate-500">
-                <Lock className="size-3.5" /> Private by default · 25 MB per file · previews for PDF,
-                images, video and audio
+                <Lock className="size-3.5" /> {home.documents.footnote}
               </p>
             </div>
           </Reveal>
@@ -546,14 +515,13 @@ export default async function LandingPage({
           <Reveal variant="scale">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-[11px] font-semibold tracking-[0.14em] text-brand-600 uppercase">
-                Simple pricing
+                {home.pricing.eyebrow}
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-                Rent it monthly. Cancel anytime.
+                {home.pricing.title}
               </h2>
               <p className="mt-3 text-[15px] leading-7 text-slate-600">
-                Every plan includes courses, lessons, assessments, grading, analytics and secure learning materials.
-                Start with a 14-day trial.
+                {home.pricing.body}
               </p>
             </div>
           </Reveal>
@@ -599,10 +567,7 @@ export default async function LandingPage({
               );
             })}
           </div>
-          <p className="mt-5 text-center text-[11px] text-slate-500">
-            Need district procurement, invoices or SSO?{" "}
-            <span className="font-semibold text-slate-700">Talk to us about a custom plan.</span>
-          </p>
+          <p className="mt-5 text-center text-[11px] text-slate-500">{home.pricing.footnote}</p>
         </div>
       </section>
 
@@ -613,14 +578,13 @@ export default async function LandingPage({
             <div className="grid lg:grid-cols-[1.1fr_0.9fr]">
               <div className="p-7 sm:p-10">
                 <p className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-semibold text-brand-700">
-                  <Sparkles className="size-3.5" /> Seeded demo workspace
+                  <Sparkles className="size-3.5" /> {home.demo.eyebrow}
                 </p>
                 <h2 className="mt-4 text-3xl font-bold tracking-tight">
-                  Step inside Northfield Academy.
+                  {home.demo.title}
                 </h2>
                 <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
-                  A fully seeded workspace with published courses, all nine question types, real attempts,
-                  grading workflows and analytics. One click — no signup.
+                  {home.demo.body}
                 </p>
                 <div className="mt-5 rounded-xl bg-slate-50 p-4 font-mono text-[11px] leading-6 text-slate-600">
                   <p>
@@ -684,24 +648,23 @@ export default async function LandingPage({
             />
             <div className="relative">
               <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Your academy. Your brand. Your way.
+                {home.finalCta.title}
               </h2>
               <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-indigo-100">
-                Spin up a tenant in under a minute, invite your first class and publish your
-                first course or assessment today.
+                {home.finalCta.body}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Link
-                  href="/signup"
+                  href={home.finalCta.primaryHref}
                   className="btn bg-white px-5 py-3 text-brand-700 hover:bg-indigo-50"
                 >
-                  Create your workspace <ArrowRight className="size-4" />
+                  {home.finalCta.primaryLabel} <ArrowRight className="size-4" />
                 </Link>
                 <Link
-                  href="/login"
+                  href={home.finalCta.secondaryHref}
                   className="btn border border-white/30 px-5 py-3 text-white hover:bg-white/10"
                 >
-                  Sign in
+                  {home.finalCta.secondaryLabel}
                 </Link>
               </div>
             </div>
@@ -712,23 +675,19 @@ export default async function LandingPage({
       <footer className="border-t border-slate-100 bg-slate-50/60">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div>
-            <Logo />
-            <p className="mt-2 max-w-xs text-[11px] leading-5 text-slate-500">
-              A flexible, multi-tenant learning platform for schools, training teams, tutoring groups and
-              independent teachers.
-            </p>
+            <Logo {...logoProps} />
+            <p className="mt-2 max-w-xs text-[11px] leading-5 text-slate-500">{content.site.footerCopy}</p>
           </div>
           <div className="flex flex-wrap gap-x-8 gap-y-2 text-[12px] text-slate-600">
-            <a href="#features" className="hover:text-slate-900">Features</a>
-            <a href="#questions" className="hover:text-slate-900">Question types</a>
-            <a href="#authoring" className="hover:text-slate-900">Authoring & grading</a>
-            <a href="#pricing" className="hover:text-slate-900">Pricing</a>
-            <Link href="/login" className="hover:text-slate-900">Sign in</Link>
-            <Link href="/signup" className="hover:text-slate-900">Start free</Link>
+            {content.site.footerLinks.map((link) => (
+              <a key={`${link.label}-${link.href}`} href={link.href} className="hover:text-slate-900">
+                {link.label}
+              </a>
+            ))}
           </div>
         </div>
         <div className="border-t border-slate-100 py-4 text-center text-[10px] text-slate-400">
-          © {new Date().getFullYear()} Nkanyezi LMS · Built with Next.js, Prisma and KaTeX
+          © {new Date().getFullYear()} {brandName} · {content.site.copyright}
         </div>
       </footer>
     </div>

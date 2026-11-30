@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Megaphone, Sparkles, Tag, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import {
@@ -5,7 +6,6 @@ import {
   deletePlanAction,
   deletePromoCodeAction,
   savePlanDefinitionAction,
-  saveSystemRibbonAction,
   togglePromoCodeAction,
 } from "@/lib/actions/admin";
 import { Badge, PanelHeader, Stat, Tabs } from "@/components/ui";
@@ -15,14 +15,13 @@ import { AddPlanDialog } from "@/components/admin/AddPlanDialog";
 import { PlanFormContents } from "@/components/admin/PlanFormFields";
 import { BILLING_INTERVAL_LABELS, priceForInterval } from "@/lib/plans";
 import { getDefaultPlan, getPlanCatalog } from "@/lib/plan-catalog";
-import { getSystemRibbon } from "@/lib/system-ribbon";
 import { requirePlatformAdmin } from "@/lib/platform-access";
 import { formatDate, formatMoney } from "@/lib/utils";
 
 export const metadata = { title: "Plans & promotions · Platform admin" };
 export const dynamic = "force-dynamic";
 
-const TABS = ["plans", "promotions", "ribbon"] as const;
+const TABS = ["plans", "promotions"] as const;
 type Tab = (typeof TABS)[number];
 
 type Notice = { saved?: string; error?: string };
@@ -50,18 +49,18 @@ export default async function Page({
 }) {
   await requirePlatformAdmin("platform.plans.manage");
   const sp = await searchParams;
+  if (sp.tab === "ribbon") redirect("/admin/settings?tab=ribbon");
   const notice: Notice = { saved: sp.saved, error: sp.error };
   const requestedTab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : null;
   const tab = requestedTab ?? "plans";
 
-  const [planCatalog, defaultPlan, promos, systemRibbon, subscriptions] = await Promise.all([
+  const [planCatalog, defaultPlan, promos, subscriptions] = await Promise.all([
     getPlanCatalog(),
     getDefaultPlan(),
     db.promoCode.findMany({
       include: { _count: { select: { redemptions: true } } },
       orderBy: { createdAt: "desc" },
     }),
-    getSystemRibbon(),
     db.subscription.findMany({ select: { plan: true } }),
   ]);
   const plans = Object.values(planCatalog);
@@ -75,15 +74,7 @@ export default async function Page({
   const tabs = [
     { href: tabHref("plans", notice), label: "Plan catalogue", count: plans.length },
     { href: tabHref("promotions", notice), label: "Promo codes", count: promos.length },
-    { href: tabHref("ribbon", notice), label: "System ribbon" },
   ];
-
-  const ribbonTone =
-    systemRibbon.tone === "warning"
-      ? "border-amber-200 bg-amber-50 text-amber-800"
-      : systemRibbon.tone === "success"
-        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-        : "border-brand-200 bg-brand-50 text-brand-800";
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:py-4">
@@ -382,81 +373,6 @@ export default async function Page({
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "ribbon" && (
-        <div className="card overflow-hidden">
-          <PanelHeader
-            icon={<Megaphone className="size-4" />}
-            title="System update ribbon"
-            description="Announce maintenance or important updates across the app and marketing site."
-          />
-          <div className="space-y-4 p-4">
-            {systemRibbon.enabled && systemRibbon.message && (
-              <div className={`rounded-lg border px-3 py-2 text-xs font-medium ${ribbonTone}`}>
-                Preview: {systemRibbon.message}
-                {systemRibbon.linkLabel ? ` — ${systemRibbon.linkLabel}` : ""}
-              </div>
-            )}
-            <form action={saveSystemRibbonAction} className="space-y-4">
-              <TabInput tab="ribbon" />
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  name="enabled"
-                  defaultChecked={systemRibbon.enabled}
-                  className="size-4 rounded border-slate-300"
-                />
-                Show ribbon on top for system updates
-              </label>
-              <div>
-                <label className="label" htmlFor="ribbon-message">Message</label>
-                <textarea
-                  id="ribbon-message"
-                  name="message"
-                  rows={3}
-                  defaultValue={systemRibbon.message}
-                  placeholder="e.g. Scheduled maintenance tonight 22:00–23:00 UTC. Some features may be briefly unavailable."
-                  className="textarea"
-                />
-                <p className="mt-1 text-[11px] text-slate-400">
-                  Displayed at the top of the app when enabled. Leave empty or uncheck to hide.
-                </p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="label" htmlFor="ribbon-tone">Style</label>
-                  <select id="ribbon-tone" name="tone" defaultValue={systemRibbon.tone} className="select">
-                    <option value="info">Info (brand)</option>
-                    <option value="warning">Warning</option>
-                    <option value="success">Success</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label" htmlFor="ribbon-link-label">Link label (optional)</label>
-                  <input
-                    id="ribbon-link-label"
-                    name="linkLabel"
-                    defaultValue={systemRibbon.linkLabel ?? ""}
-                    placeholder="Learn more"
-                    className="input"
-                  />
-                </div>
-                <div>
-                  <label className="label" htmlFor="ribbon-link-href">Link URL (optional)</label>
-                  <input
-                    id="ribbon-link-href"
-                    name="linkHref"
-                    defaultValue={systemRibbon.linkHref ?? ""}
-                    placeholder="/dashboard/notifications or https://…"
-                    className="input"
-                  />
-                </div>
-              </div>
-              <SubmitButton pendingText="Saving ribbon…">Save system ribbon</SubmitButton>
-            </form>
           </div>
         </div>
       )}

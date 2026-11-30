@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Building2,
   CreditCard,
+  Globe2,
   LayoutDashboard,
   LifeBuoy,
   Mail,
@@ -42,6 +43,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
       { href: "/admin/plans", label: "Plans & promotions", icon: Tag },
       { href: "/admin/team", label: "Team & roles", icon: UserCog },
       { href: "/admin/outbox", label: "Email outbox", icon: Mail },
+      { href: "/admin/frontend", label: "Frontend", icon: Globe2 },
       { href: "/admin/settings", label: "Settings", icon: Settings2 },
     ],
   },

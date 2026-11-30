@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getFrontendContent } from "@/lib/frontend-content";
 import { tokenHash } from "@/lib/password";
 import { ResetForm } from "@/components/auth/AuthForms";
 
@@ -14,6 +15,7 @@ export default async function ResetPasswordPage({
     ? await db.passwordReset.findUnique({ where: { tokenHash: tokenHash(token) } })
     : null;
   const valid = Boolean(record && !record.usedAt && record.expiresAt > new Date());
+  const content = await getFrontendContent();
 
-  return <ResetForm token={token} valid={valid} />;
+  return <ResetForm token={token} valid={valid} copy={content.auth} />;
 }

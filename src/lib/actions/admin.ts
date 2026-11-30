@@ -389,7 +389,7 @@ const PlanFormSchema = z.object({
   isFeatured: z.boolean(),
 });
 
-const PLAN_TABS = ["plans", "promotions", "ribbon"] as const;
+const PLAN_TABS = ["plans", "promotions"] as const;
 type PlansTab = (typeof PLAN_TABS)[number];
 
 function plansTab(formData?: FormData): PlansTab {
@@ -733,7 +733,7 @@ export async function deletePromoCodeAction(formData: FormData) {
 }
 
 export async function saveSystemRibbonAction(formData: FormData) {
-  const { session } = await requirePlatformAdmin("platform.plans.manage");
+  const { session } = await requirePlatformAdmin("platform.settings.manage");
   const enabled = formData.get("enabled") === "on";
   const message = String(formData.get("message") ?? "").trim().slice(0, 500);
   const toneRaw = String(formData.get("tone") ?? "info");
@@ -760,8 +760,8 @@ export async function saveSystemRibbonAction(formData: FormData) {
     target: "system_ribbon",
     meta: { enabled: enabled && message.length > 0, tone },
   });
-  revalidatePath("/");
-  revalidatePath("/admin/plans");
-  revalidatePath("/dashboard");
-  plansSaved(formData, enabled && message ? "System update ribbon saved" : "System update ribbon cleared");
+  revalidatePath("/", "layout");
+  revalidatePath("/admin/settings");
+  const notice = enabled && message ? "System update ribbon saved" : "System update ribbon cleared";
+  redirect(`/admin/settings?tab=ribbon&saved=${encodeURIComponent(notice)}`);
 }

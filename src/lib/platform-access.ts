@@ -66,23 +66,42 @@ export const ensurePlatformRoles = cache(async (actorId?: string) => {
   const keys = DEFAULT_PLATFORM_ROLES.map((role) => role.key);
   const existing = await db.platformRole.findMany({
     where: { key: { in: keys } },
-    select: { id: true, key: true },
+    select: { id: true, key: true, name: true, description: true, permissions: true, isSystem: true },
   });
-  const existingKeys = new Set(existing.map((role) => role.key));
+  const existingByKey = new Map(existing.map((role) => [role.key, role]));
 
   for (const role of DEFAULT_PLATFORM_ROLES) {
-    if (existingKeys.has(role.key)) continue;
-    await db.platformRole.upsert({
-      where: { key: role.key },
-      create: {
-        key: role.key,
-        name: role.name,
-        description: role.description,
-        permissions: JSON.stringify(role.permissions),
-        isSystem: true,
-      },
-      update: {},
-    });
+    const permissions = JSON.stringify(role.permissions);
+    const current = existingByKey.get(role.key);
+
+    if (!current) {
+      await db.platformRole.upsert({
+        where: { key: role.key },
+        create: {
+          key: role.key,
+          name: role.name,
+          description: role.description,
+          permissions,
+          isSystem: true,
+        },
+        update: {},
+      });
+      continue;
+    }
+
+    // System roles are locked in the admin UI, so refreshing them here keeps
+    // newly added permissions available to existing installations.
+    if (
+      current.isSystem &&
+      (current.name !== role.name ||
+        current.description !== role.description ||
+        current.permissions !== permissions)
+    ) {
+      await db.platformRole.update({
+        where: { key: role.key },
+        data: { name: role.name, description: role.description, permissions },
+      });
+    }
   }
 
   if (!actorId) return;

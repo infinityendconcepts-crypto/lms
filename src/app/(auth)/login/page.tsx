@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { generateTextChallenge, getSession, textChallengeEnabled } from "@/lib/auth";
 import { demoLoginAction } from "@/lib/actions/auth";
+import { getFrontendContent } from "@/lib/frontend-content";
 import { LoginForm, DemoLogins } from "@/components/auth/AuthForms";
 
 export const metadata = { title: "Sign in" };
@@ -21,10 +22,18 @@ export default async function LoginPage({
         ? "Demo data is not seeded yet. Run npm run db:seed."
         : undefined;
   const textChallenge = textChallengeEnabled() ? generateTextChallenge() : null;
+  const content = await getFrontendContent();
+  const brandName = [content.site.productName, content.site.productSuffix].filter(Boolean).join(" ");
 
   return (
     <>
-      <LoginForm next={sp.next} notice={notice} textChallenge={textChallenge} />
+      <LoginForm
+        next={sp.next}
+        notice={notice}
+        textChallenge={textChallenge}
+        copy={content.auth}
+        brandName={brandName}
+      />
       <DemoLogins demoAction={demoLoginAction} />
       <p className="mt-6 text-center text-[11px] text-slate-400">
         Trouble signing in?{" "}

@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { SystemRibbon } from "@/components/SystemRibbon";
+import { frontendBrandStyle, getFrontendContent } from "@/lib/frontend-content";
 import { getSystemRibbon } from "@/lib/system-ribbon";
 
 const geistSans = Geist({
@@ -15,22 +16,26 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Nkanyezi LMS — a flexible multi-tenant LMS for every subject",
-    template: "%s · Nkanyezi LMS",
-  },
-  description:
-    "A multi-tenant learning platform for schools, tutoring groups and independent teachers. Courses, lessons, assessments, grading, analytics and secure materials — with rich content support including math and LaTeX.",
-  keywords: ["LMS", "learning management system", "courses", "assessments", "grading", "multi-tenant", "SaaS", "math", "LaTeX"],
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const content = await getFrontendContent();
+  const name = [content.site.productName, content.site.productSuffix].filter(Boolean).join(" ");
+  return {
+    title: {
+      default: content.site.seoTitle,
+      template: `%s · ${name}`,
+    },
+    description: content.site.seoDescription,
+    keywords: content.site.seoKeywords,
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const systemRibbon = await getSystemRibbon();
+  const [systemRibbon, content] = await Promise.all([getSystemRibbon(), getFrontendContent()]);
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      style={frontendBrandStyle(content)}
     >
       <body className="flex min-h-full flex-col">
         <SystemRibbon ribbon={systemRibbon} />

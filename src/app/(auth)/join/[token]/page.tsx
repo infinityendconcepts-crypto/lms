@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { tokenHash } from "@/lib/password";
 import { logoutAction } from "@/lib/actions/auth";
+import { getFrontendContent } from "@/lib/frontend-content";
 import { AcceptInviteForm } from "@/components/auth/AuthForms";
 import { Logo } from "@/components/Logo";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
@@ -12,6 +13,7 @@ export const metadata = { title: "Join workspace" };
 
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  const content = await getFrontendContent();
   const invitation = await db.invitation.findUnique({
     where: { tokenHash: tokenHash(token) },
     include: { tenant: true, course: true },
@@ -105,12 +107,9 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
         />
       )}
 
-      <p className="mt-6 text-center text-[11px] text-slate-400">
-        Secured by <span className="font-semibold text-slate-600">Nkanyezi LMS</span> · one
-        workspace, one identity
-      </p>
+      <p className="mt-6 text-center text-[11px] text-slate-400">{content.auth.inviteFooter}</p>
       <div className="mt-4 flex justify-center opacity-60">
-        <Logo size="sm" />
+        <Logo size="sm" name={content.site.productName} accent={content.site.productSuffix} />
       </div>
     </div>
   );

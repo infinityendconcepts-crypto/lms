@@ -21,6 +21,7 @@ import {
   type AuthState,
 } from "@/lib/actions/auth";
 import { acceptInviteAction, type JoinState } from "@/lib/actions/tenant";
+import type { AuthCopy } from "@/lib/frontend-content";
 import { SubmitButton } from "@/components/SubmitButton";
 
 function Alert({ state }: { state: AuthState }) {
@@ -58,10 +59,14 @@ export function LoginForm({
   next,
   notice,
   textChallenge,
+  copy,
+  brandName = "Nkanyezi",
 }: {
   next?: string;
   notice?: string;
   textChallenge?: { prompt: string; sig: string } | null;
+  copy?: AuthCopy;
+  brandName?: string;
 }) {
   const [loginState, loginFormAction] = useActionState(loginAction, null);
   const [otpState, otpFormAction] = useActionState(verifyLoginOtpAction, null);
@@ -75,12 +80,15 @@ export function LoginForm({
     <div>
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          {otpStep ? "Check your email" : "Welcome back"}
+          {otpStep ? (copy?.login.otpTitle ?? "Check your email") : (copy?.login.title ?? "Welcome back")}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           {otpStep
-            ? `Enter the one-time code sent to ${email ?? "your email"}.`
-            : "Sign in to your workspace."}
+            ? (copy?.login.otpSubtitle ?? "Enter the one-time code sent to {email}.").replace(
+                "{email}",
+                email ?? "your email"
+              )
+            : (copy?.login.subtitle ?? "Sign in to your workspace.")}
         </p>
       </div>
       {notice && !otpStep && (
@@ -192,7 +200,7 @@ export function LoginForm({
       )}
 
       <p className="mt-4 text-center text-sm text-slate-500">
-        New to Nkanyezi?{" "}
+        New to {brandName}?{" "}
         <Link href="/signup" className="font-semibold text-brand-600 hover:underline">
           Create a workspace
         </Link>
@@ -238,17 +246,25 @@ export function DemoLogins({ demoAction }: { demoAction: (formData: FormData) =>
 export function SignupForm({
   plan,
   promoCode,
+  copy,
+  brandName = "Nkanyezi",
+  links,
 }: {
   plan?: string;
   promoCode?: string;
+  copy?: AuthCopy;
+  brandName?: string;
+  links?: { termsHref: string; privacyHref: string };
 } = {}) {
   const [state, action] = useActionState(signupAction, null);
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Start your workspace</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          {copy?.signup.title ?? "Start your workspace"}
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Free for 14 days. No card required. Cancel anytime.
+          {copy?.signup.subtitle ?? "Free for 14 days. No card required. Cancel anytime."}
         </p>
       </div>
       <Alert state={state} />
@@ -258,7 +274,8 @@ export function SignupForm({
         {(plan || promoCode) && (
           <p className="rounded-xl border border-brand-200 bg-brand-50/70 px-3 py-2 text-[11px] text-brand-800">
             {plan ? `${plan.toLowerCase()} plan selected` : "Promo applied"}
-            {promoCode ? ` · code ${promoCode}` : ""} — your 14-day trial starts today.
+            {promoCode ? ` · code ${promoCode}` : ""} —{" "}
+            {copy?.signup.trialNote ?? "your 14-day trial starts today."}
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -354,7 +371,19 @@ export function SignupForm({
           Create my workspace <ArrowRight className="size-4" />
         </SubmitButton>
         <p className="text-center text-[11px] leading-5 text-slate-400">
-          By continuing you agree to the Nkanyezi terms of service and privacy policy.
+          {copy?.signup.legal ??
+            `By continuing you agree to the ${brandName} terms of service and privacy policy.`}{" "}
+          {links && (
+            <span>
+              <Link href={links.termsHref} className="underline hover:text-slate-600">
+                Terms
+              </Link>
+              {" · "}
+              <Link href={links.privacyHref} className="underline hover:text-slate-600">
+                Privacy
+              </Link>
+            </span>
+          )}
         </p>
       </form>
       <p className="mt-4 text-center text-sm text-slate-500">
@@ -367,14 +396,16 @@ export function SignupForm({
   );
 }
 
-export function ForgotForm() {
+export function ForgotForm({ copy }: { copy?: AuthCopy } = {}) {
   const [state, action] = useActionState(requestResetAction, null);
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Reset your password</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          {copy?.forgot.title ?? "Reset your password"}
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
-          We&apos;ll email you a secure link that expires in one hour.
+          {copy?.forgot.subtitle ?? "We'll email you a secure link that expires in one hour."}
         </p>
       </div>
       <Alert state={state} />
@@ -405,14 +436,25 @@ export function ForgotForm() {
   );
 }
 
-export function ResetForm({ token, valid }: { token: string; valid: boolean }) {
+export function ResetForm({
+  token,
+  valid,
+  copy,
+}: {
+  token: string;
+  valid: boolean;
+  copy?: AuthCopy;
+}) {
   const [state, action] = useActionState(resetPasswordAction, null);
   if (!valid) {
     return (
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Link expired</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          {copy?.reset.expiredTitle ?? "Link expired"}
+        </h1>
         <p className="mt-2 text-sm text-slate-500">
-          This password reset link is invalid or has already been used.
+          {copy?.reset.expiredBody ??
+            "This password reset link is invalid or has already been used."}
         </p>
         <Link href="/forgot-password" className="btn-primary mt-5 w-full">
           Request a new link
@@ -423,8 +465,12 @@ export function ResetForm({ token, valid }: { token: string; valid: boolean }) {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Choose a new password</h1>
-        <p className="mt-1 text-sm text-slate-500">All active sessions will be signed out.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          {copy?.reset.title ?? "Choose a new password"}
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
+          {copy?.reset.subtitle ?? "All active sessions will be signed out."}
+        </p>
       </div>
       <Alert state={state} />
       {state?.success ? (

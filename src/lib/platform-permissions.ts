@@ -58,7 +58,13 @@ export const PLATFORM_PERMISSIONS: PlatformPermissionDefinition[] = [
     key: "platform.settings.manage",
     label: "Manage settings",
     group: "Settings",
-    description: "Edit platform-wide SMTP delivery.",
+    description: "Edit platform-wide SMTP delivery and the system ribbon.",
+  },
+  {
+    key: "platform.frontend.manage",
+    label: "Manage frontend",
+    group: "Settings",
+    description: "Edit public site copy, branding, auth and onboarding content.",
   },
 ];
 
@@ -122,7 +128,7 @@ export const DEFAULT_PLATFORM_ROLES: DefaultPlatformRole[] = [
   {
     key: "OPERATIONS",
     name: "Operations",
-    description: "Manages workspaces, plans and temporary role cover.",
+    description: "Manages workspaces, plans, frontend content and temporary role cover.",
     permissions: [
       "platform.overview.view",
       "platform.workspaces.manage",
@@ -130,6 +136,7 @@ export const DEFAULT_PLATFORM_ROLES: DefaultPlatformRole[] = [
       "platform.team.view",
       "platform.team.manage",
       "platform.delegations.manage",
+      "platform.frontend.manage",
       "platform.logs.view",
     ],
   },
@@ -151,6 +158,7 @@ export const ADMIN_PAGE_PERMISSION: Record<string, string> = {
   "/admin/team": "platform.team.view",
   "/admin/outbox": "platform.outbox.view",
   "/admin/settings": "platform.settings.manage",
+  "/admin/frontend": "platform.frontend.manage",
 };
 
 export function canViewAdminPage(permissions: string[], href: string) {

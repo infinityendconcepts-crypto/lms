@@ -6,11 +6,15 @@ export function Logo({
   className,
   tenant,
   inverted = false,
+  name,
+  accent,
 }: {
   size?: "sm" | "md" | "lg";
   className?: string;
   tenant?: LogoTenant;
   inverted?: boolean;
+  name?: string;
+  accent?: string;
 }) {
   const markDims = {
     sm: "size-7",
@@ -47,6 +51,11 @@ export function Logo({
       >
         {tenant ? (
           tenant.name
+        ) : name ? (
+          <>
+            {name}
+            {accent ? <span className={accentClass}> {accent}</span> : null}
+          </>
         ) : (
           <>
             Nkanyezi<span className={accentClass}> LMS</span>

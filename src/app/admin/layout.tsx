@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/platform-access";
+import { getFrontendContent } from "@/lib/frontend-content";
 import { Logo } from "@/components/Logo";
 import { Avatar } from "@/components/ui";
 import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
@@ -9,13 +10,17 @@ import { AdminSidebarNav } from "@/components/admin/AdminSidebarNav";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const { session, access } = await requirePlatformAdmin();
+  const [{ session, access }, content] = await Promise.all([
+    requirePlatformAdmin(),
+    getFrontendContent(),
+  ]);
+  const logoProps = { name: content.site.productName, accent: content.site.productSuffix };
 
   return (
     <div className="min-h-screen bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-slate-800 bg-slate-950 text-white lg:flex">
         <div className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-800 px-5">
-          <Logo size="sm" inverted />
+          <Logo size="sm" inverted {...logoProps} />
           <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70">
             Admin
           </span>
@@ -46,7 +51,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <details className="group border-b border-slate-800 bg-slate-950 text-white lg:hidden">
           <summary className="flex h-14 cursor-pointer list-none items-center justify-between px-4 [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-3">
-              <Logo size="sm" inverted />
+              <Logo size="sm" inverted {...logoProps} />
               <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/70">
                 Admin
               </span>

@@ -1,42 +1,60 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { BarChart3, BookOpen, ClipboardCheck, Files, Layers, Users } from "lucide-react";
+import {
+  BarChart3,
+  BookOpen,
+  ClipboardCheck,
+  Files,
+  Layers,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import type { FeatureCardContent, FeatureIconKey } from "@/lib/frontend-assets";
 
-const FEATURES = [
+const FEATURE_ICONS: Record<FeatureIconKey, LucideIcon> = {
+  book: BookOpen,
+  layers: Layers,
+  users: Users,
+  clipboard: ClipboardCheck,
+  chart: BarChart3,
+  file: Files,
+};
+
+const FEATURES: FeatureCardContent[] = [
   {
-    icon: BookOpen,
+    icon: "book",
     title: "Rich content authoring",
     body: "Build lessons and assessments with text, media, documents and structured content — including equations and LaTeX when you need them.",
   },
   {
-    icon: Layers,
+    icon: "layers",
     title: "Nine question types",
     body: "Multiple choice, image-based, yes/no, case studies, open-ended with rubrics, numeric, formula, blanks and matching.",
   },
   {
-    icon: Users,
+    icon: "users",
     title: "Real multi-tenancy",
     body: "Every school, team and solo teacher gets an isolated workspace with its own members, roles, data and branding.",
   },
   {
-    icon: ClipboardCheck,
+    icon: "clipboard",
     title: "Grading that keeps up",
     body: "Objective answers grade instantly. Case studies and long answers land in a focused manual grading queue with feedback.",
   },
   {
-    icon: BarChart3,
+    icon: "chart",
     title: "Gradebook & analytics",
     body: "Per-student, per-assessment results, pass rates, insights and exports. See who needs help before it’s too late.",
   },
   {
-    icon: Files,
+    icon: "file",
     title: "Secure course materials",
     body: "Attach PDFs, slides, spreadsheets, images, audio and video to lessons. Private, access-controlled delivery for learners.",
   },
 ];
 
-export function FeaturesCarousel() {
+export function FeaturesCarousel({ features = FEATURES }: { features?: FeatureCardContent[] }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const tweenRef = useRef<{ pause: () => void; resume: () => void; kill: () => void } | null>(null);
@@ -88,7 +106,8 @@ export function FeaturesCarousel() {
     };
   }, []);
 
-  const items = [...FEATURES, ...FEATURES];
+  const source = features.length ? features : FEATURES;
+  const items = [...source, ...source];
 
   return (
     <div
@@ -110,7 +129,10 @@ export function FeaturesCarousel() {
             >
               <div className="card h-full p-5 transition hover:-translate-y-0.5 hover:shadow-md">
                 <span className="flex size-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                  <f.icon className="size-5" />
+                  {(() => {
+                    const Icon = FEATURE_ICONS[f.icon] ?? BookOpen;
+                    return <Icon className="size-5" />;
+                  })()}
                 </span>
                 <h3 className="mt-4 text-sm font-bold text-slate-900">{f.title}</h3>
                 <p className="mt-1.5 text-[13px] leading-6 text-slate-600">{f.body}</p>
