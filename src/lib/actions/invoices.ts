@@ -5,10 +5,24 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { requirePlatformAdmin } from "@/lib/platform-access";
+import {
+  hasPlatformPermission,
+  requirePlatformAdmin,
+} from "@/lib/platform-access";
 
 const INVOICE_STATUSES = ["UNPAID", "PAID", "VOID"] as const;
 type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+async function requireInvoiceAccess() {
+  const { session, access } = await requirePlatformAdmin();
+  if (
+    !hasPlatformPermission(access.permissions, "platform.invoices.manage") &&
+    !hasPlatformPermission(access.permissions, "platform.finance.manage")
+  ) {
+    redirect(`/admin/dashboard?denied=${encodeURIComponent("platform.invoices.manage")}`);
+  }
+  return session;
+}
 
 function text(formData: FormData, key: string, max = 500) {
   return String(formData.get(key) ?? "").trim().slice(0, max);
@@ -16,15 +30,15 @@ function text(formData: FormData, key: string, max = 500) {
 
 function fail(message: string): never {
   redirect(
-    `/admin/billing?tab=invoices&error=${encodeURIComponent(message)}`
+    `/admin/finance?tab=invoices&error=${encodeURIComponent(message)}`
   );
 }
 
 function done(message: string): never {
-  revalidatePath("/admin/billing");
+  revalidatePath("/admin/finance");
   revalidatePath("/admin/dashboard");
   revalidatePath("/admin/logs");
-  redirect(`/admin/billing?tab=invoices&saved=${encodeURIComponent(message)}`);
+  redirect(`/admin/finance?tab=invoices&saved=${encodeURIComponent(message)}`);
 }
 
 async function nextInvoiceNumber() {
@@ -84,7 +98,7 @@ async function invoiceInput(formData: FormData, invoiceNumber: string) {
 }
 
 export async function createInvoiceAction(formData: FormData) {
-  const { session } = await requirePlatformAdmin("platform.invoices.manage");
+  const session = await requireInvoiceAccess();
   const requestedNumber = text(formData, "invoiceNumber", 80).toUpperCase();
   const invoiceNumber = requestedNumber || (await nextInvoiceNumber());
   const existing = await db.invoice.findUnique({
@@ -107,7 +121,7 @@ export async function createInvoiceAction(formData: FormData) {
 }
 
 export async function updateInvoiceAction(formData: FormData) {
-  const { session } = await requirePlatformAdmin("platform.invoices.manage");
+  const session = await requireInvoiceAccess();
   const invoiceId = text(formData, "invoiceId", 100);
   const invoice = await db.invoice.findUnique({ where: { id: invoiceId } });
   if (!invoice) fail("Invoice not found");
@@ -141,7 +155,7 @@ export async function updateInvoiceAction(formData: FormData) {
 }
 
 export async function setInvoiceStatusAction(formData: FormData) {
-  const { session } = await requirePlatformAdmin("platform.invoices.manage");
+  const session = await requireInvoiceAccess();
   const invoiceId = text(formData, "invoiceId", 100);
   const rawStatus = text(formData, "status", 20).toUpperCase();
   if (!INVOICE_STATUSES.includes(rawStatus as InvoiceStatus)) fail("Unknown invoice status");
@@ -170,7 +184,7 @@ export async function setInvoiceStatusAction(formData: FormData) {
 }
 
 export async function deleteInvoiceAction(formData: FormData) {
-  const { session } = await requirePlatformAdmin("platform.invoices.manage");
+  const session = await requireInvoiceAccess();
   const invoiceId = text(formData, "invoiceId", 100);
   const invoice = await db.invoice.findUnique({
     where: { id: invoiceId },

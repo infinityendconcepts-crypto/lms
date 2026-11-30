@@ -67,6 +67,8 @@ model User {
   delegationsTo             PlatformDelegation[]   @relation("PlatformDelegationTo")
   delegationsMade           PlatformDelegation[]   @relation("PlatformDelegationCreator")
   workspaceMeetingsCreated  WorkspaceMeeting[]     @relation("WorkspaceMeetingCreator")
+  crmContactsCreated        CrmContact[]           @relation("CrmContactCreator")
+  crmCampaignsCreated       CrmCampaign[]          @relation("CrmCampaignCreator")
 }
 
 model Session {
@@ -165,6 +167,8 @@ model Tenant {
   invoices           Invoice[]
   meetingIntegrations MeetingIntegration[]
   workspaceMeetings   WorkspaceMeeting[]
+  crmContacts         CrmContact[]
+  channelMessages     ChannelMessage[]
 }
 
 // Encrypted provider credentials for workspace video meetings. Secrets are
@@ -1182,4 +1186,101 @@ model PromoRedemption {
 
   @@unique([codeId, tenantId])
   @@index([tenantId])
+}
+
+/**
+ * Marketing contact for the platform CRM. Contacts can be external leads or
+ * linked to an existing workspace; consent flags are checked before campaigns.
+ */
+model CrmContact {
+  id              String    @id @default(cuid())
+  name            String
+  email           String?   @unique
+  phone           String?
+  company         String?
+  jobTitle        String?
+  source          String    @default("MANUAL") // MANUAL | WEBSITE | REFERRAL | EVENT | IMPORT | WORKSPACE
+  stage           String    @default("LEAD") // LEAD | QUALIFIED | CUSTOMER | PARTNER | CHURNED
+  tags            String    @default("[]") // JSON string list
+  notes           String?
+  consentEmail    Boolean   @default(true)
+  consentSms      Boolean   @default(true)
+  consentWhatsapp Boolean   @default(true)
+  tenantId        String?
+  createdById     String?
+  lastContactedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant             Tenant?                @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  createdBy          User?                  @relation("CrmContactCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  campaignRecipients CrmCampaignRecipient[]
+
+  @@index([stage, createdAt])
+  @@index([tenantId])
+}
+
+/** A marketing campaign sent by email, SMS or WhatsApp. */
+model CrmCampaign {
+  id            String    @id @default(cuid())
+  name          String
+  channel       String    @default("EMAIL") // EMAIL | SMS | WHATSAPP
+  subject       String    @default("")
+  body          String
+  audience      String    @default("ALL") // ALL | TAG | STAGE | WORKSPACE
+  audienceValue String?
+  status        String    @default("DRAFT") // DRAFT | SENDING | SENT | FAILED | CANCELED
+  scheduledAt   DateTime?
+  sentAt        DateTime?
+  totalCount    Int       @default(0)
+  sentCount     Int       @default(0)
+  failedCount   Int       @default(0)
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  createdBy       User?                  @relation("CrmCampaignCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  recipients      CrmCampaignRecipient[]
+  channelMessages ChannelMessage[]
+
+  @@index([status, createdAt])
+}
+
+/** Per-contact delivery result for a campaign. */
+model CrmCampaignRecipient {
+  id         String    @id @default(cuid())
+  campaignId String
+  contactId  String?
+  name       String
+  address    String
+  status     String    @default("PENDING") // PENDING | SENT | FAILED | SKIPPED
+  error      String?
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  campaign CrmCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact  CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId, status])
+}
+
+/** Outbound SMS and WhatsApp history, including campaign sends. */
+model ChannelMessage {
+  id         String    @id @default(cuid())
+  channel    String // SMS | WHATSAPP
+  provider   String
+  to         String
+  body       String
+  status     String    @default("QUEUED") // QUEUED | SENT | FAILED
+  error      String?
+  campaignId String?
+  tenantId   String?
+  createdAt  DateTime  @default(now())
+  sentAt     DateTime?
+
+  campaign CrmCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  tenant   Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([channel, createdAt])
+  @@index([campaignId])
 }

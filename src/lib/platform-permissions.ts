@@ -45,6 +45,18 @@ export const PLATFORM_PERMISSIONS: PlatformPermissionDefinition[] = [
     group: "Billing",
     description: "Create invoices and mark them paid or unpaid.",
   },
+  {
+    key: "platform.finance.manage",
+    label: "Manage finance",
+    group: "Finance",
+    description: "Track subscriptions, payment history, invoices and renewals.",
+  },
+  {
+    key: "platform.crm.manage",
+    label: "Manage CRM",
+    group: "CRM",
+    description: "Manage marketing contacts and send email, SMS or WhatsApp campaigns.",
+  },
   { key: "platform.plans.manage", label: "Manage plans", group: "Plans" },
   {
     key: "platform.support.manage",
@@ -58,7 +70,7 @@ export const PLATFORM_PERMISSIONS: PlatformPermissionDefinition[] = [
     key: "platform.settings.manage",
     label: "Manage settings",
     group: "Settings",
-    description: "Edit platform-wide SMTP delivery and the system ribbon.",
+    description: "Edit platform-wide SMTP, SMS and WhatsApp delivery and the system ribbon.",
   },
   {
     key: "platform.frontend.manage",
@@ -110,6 +122,7 @@ export const DEFAULT_PLATFORM_ROLES: DefaultPlatformRole[] = [
       "platform.overview.view",
       "platform.billing.manage",
       "platform.invoices.manage",
+      "platform.finance.manage",
       "platform.plans.manage",
       "platform.logs.view",
     ],
@@ -133,6 +146,7 @@ export const DEFAULT_PLATFORM_ROLES: DefaultPlatformRole[] = [
       "platform.overview.view",
       "platform.workspaces.manage",
       "platform.plans.manage",
+      "platform.crm.manage",
       "platform.team.view",
       "platform.team.manage",
       "platform.delegations.manage",
@@ -154,6 +168,8 @@ export const ADMIN_PAGE_PERMISSION: Record<string, string> = {
   "/admin/logs": "platform.logs.view",
   "/admin/workspaces": "platform.workspaces.manage",
   "/admin/billing": "platform.billing.manage",
+  "/admin/finance": "platform.finance.manage",
+  "/admin/crm": "platform.crm.manage",
   "/admin/plans": "platform.plans.manage",
   "/admin/team": "platform.team.view",
   "/admin/outbox": "platform.outbox.view",
@@ -162,6 +178,12 @@ export const ADMIN_PAGE_PERMISSION: Record<string, string> = {
 };
 
 export function canViewAdminPage(permissions: string[], href: string) {
+  if (href === "/admin/finance" || href.startsWith("/admin/finance/")) {
+    return (
+      hasPlatformPermission(permissions, "platform.finance.manage") ||
+      hasPlatformPermission(permissions, "platform.invoices.manage")
+    );
+  }
   const permission = Object.entries(ADMIN_PAGE_PERMISSION).find(
     ([path]) => href === path || href.startsWith(`${path}/`)
   )?.[1];

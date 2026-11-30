@@ -10,10 +10,12 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Mail,
+  Megaphone,
   ScrollText,
   Settings2,
   Tag,
   UserCog,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { canViewAdminPage } from "@/lib/platform-permissions";
@@ -39,8 +41,10 @@ const GROUPS: { label: string; items: Item[] }[] = [
     label: "Control center",
     items: [
       { href: "/admin/workspaces", label: "Workspaces", icon: Building2 },
+      { href: "/admin/finance", label: "Finance", icon: Wallet },
       { href: "/admin/billing", label: "Payments & billing", icon: CreditCard },
       { href: "/admin/plans", label: "Plans & promotions", icon: Tag },
+      { href: "/admin/crm", label: "CRM & marketing", icon: Megaphone },
       { href: "/admin/team", label: "Team & roles", icon: UserCog },
       { href: "/admin/outbox", label: "Email outbox", icon: Mail },
       { href: "/admin/frontend", label: "Frontend", icon: Globe2 },
