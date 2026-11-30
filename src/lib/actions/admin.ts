@@ -389,15 +389,34 @@ const PlanFormSchema = z.object({
   isFeatured: z.boolean(),
 });
 
-function plansError(message: string): never {
-  redirect(`/admin/plans?error=${encodeURIComponent(message)}`);
+const PLAN_TABS = ["plans", "promotions", "ribbon"] as const;
+type PlansTab = (typeof PLAN_TABS)[number];
+
+function plansTab(formData?: FormData): PlansTab {
+  const value = String(formData?.get("tab") ?? "");
+  return PLAN_TABS.includes(value as PlansTab) ? (value as PlansTab) : "plans";
+}
+
+function plansHref(tab: PlansTab, notice: { saved?: string; error?: string }) {
+  const params = new URLSearchParams({ tab });
+  if (notice.saved) params.set("saved", notice.saved);
+  if (notice.error) params.set("error", notice.error);
+  return `/admin/plans?${params.toString()}`;
+}
+
+function plansError(message: string, formData?: FormData): never {
+  redirect(plansHref(plansTab(formData), { error: message }));
+}
+
+function plansSaved(formData: FormData, message: string): never {
+  redirect(plansHref(plansTab(formData), { saved: message }));
 }
 
 function planNumber(formData: FormData, key: string, label: string, min = 0) {
   const raw = String(formData.get(key) ?? "").trim();
   const value = Number(raw);
   if (!raw || !Number.isFinite(value) || value < min || value > 1_000_000) {
-    plansError(`${label} must be between ${min} and 1,000,000`);
+    plansError(`${label} must be between ${min} and 1,000,000`, formData);
   }
   return value;
 }
@@ -407,7 +426,7 @@ function planLimit(formData: FormData, key: string, label: string) {
   if (!raw || raw === "unlimited" || raw === "-1") return null;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < 1 || value > 10_000_000) {
-    plansError(`${label} must be a positive whole number or “unlimited”`);
+    plansError(`${label} must be a positive whole number or “unlimited”`, formData);
   }
   return value;
 }
@@ -415,7 +434,7 @@ function planLimit(formData: FormData, key: string, label: string) {
 function parsePlanForm(formData: FormData): PlanFormData {
   const name = String(formData.get("name") ?? "").trim().slice(0, 60);
   const tagline = String(formData.get("tagline") ?? "").trim().slice(0, 240);
-  if (!name || !tagline) plansError("Plan name and tagline are required");
+  if (!name || !tagline) plansError("Plan name and tagline are required", formData);
 
   const prices: PlanPrices = {};
   for (const code of CURRENCIES) {
@@ -423,20 +442,20 @@ function parsePlanForm(formData: FormData): PlanFormData {
     if (!raw) continue;
     const value = Number(raw);
     if (!Number.isFinite(value) || value < 0 || value > 1_000_000) {
-      plansError(`Invalid ${code} price`);
+      plansError(`Invalid ${code} price`, formData);
     }
     prices[code] = value;
   }
 
   const billingInterval = String(formData.get("billingInterval") ?? "");
-  if (!isBillingInterval(billingInterval)) plansError("Invalid billing interval");
+  if (!isBillingInterval(billingInterval)) plansError("Invalid billing interval", formData);
 
   const features = String(formData.get("features") ?? "")
     .split("\n")
     .map((line) => line.trim().slice(0, 160))
     .filter(Boolean)
     .slice(0, 12);
-  if (features.length === 0) plansError("Add at least one feature bullet");
+  if (features.length === 0) plansError("Add at least one feature bullet", formData);
 
   const value: PlanFormData = {
     name,
@@ -455,9 +474,9 @@ function parsePlanForm(formData: FormData): PlanFormData {
     isFeatured: formData.get("isFeatured") === "on",
   };
   if (value.isFeatured && !value.isActive) {
-    plansError("A featured plan must also be visible to workspaces");
+    plansError("A featured plan must also be visible to workspaces", formData);
   }
-  if (!PlanFormSchema.safeParse(value).success) plansError("Plan details are not valid");
+  if (!PlanFormSchema.safeParse(value).success) plansError("Plan details are not valid", formData);
   return value;
 }
 
@@ -476,12 +495,12 @@ export async function createPlanAction(formData: FormData) {
 
   const requested = String(formData.get("key") ?? "").trim();
   const base = planKeyFromName(requested || input.name);
-  if (!isValidPlanKey(base)) plansError("Plan ID may use uppercase letters, numbers and hyphens only");
+  if (!isValidPlanKey(base)) plansError("Plan ID may use uppercase letters, numbers and hyphens only", formData);
 
   let key = base;
   for (let suffix = 2; ; suffix += 1) {
     if (!(await planExists(key))) break;
-    if (suffix > 99) plansError("Could not generate a unique plan ID");
+    if (suffix > 99) plansError("Could not generate a unique plan ID", formData);
     const suffixText = String(suffix);
     key = `${base.slice(0, 40 - suffixText.length - 1)}-${suffixText}`;
   }
@@ -521,21 +540,25 @@ export async function createPlanAction(formData: FormData) {
     meta: { name: input.name, isActive: input.isActive, isFeatured: input.isFeatured },
   });
   revalidatePlanPages();
-  redirect("/admin/plans?saved=Plan+created");
+  plansSaved(formData, "Plan created");
 }
 
 export async function savePlanDefinitionAction(formData: FormData) {
   const { session } = await requirePlatformAdmin("platform.plans.manage");
   const key = String(formData.get("key") ?? "").trim();
-  if (!isValidPlanKey(key)) plansError("Unknown plan");
+  if (!isValidPlanKey(key)) plansError("Unknown plan", formData);
   const existing = await db.plan.findUnique({ where: { key } });
-  if (!existing) plansError("Plan not found");
+  if (!existing) plansError("Plan not found", formData);
 
   const input = parsePlanForm(formData);
-  if (existing.isDefault && !input.isActive) plansError("The default plan must stay visible to workspaces");
+  if (existing.isDefault && !input.isActive) {
+    plansError("The default plan must stay visible to workspaces", formData);
+  }
   if (!input.isActive) {
     const otherActive = await db.plan.count({ where: { isActive: true, key: { not: key } } });
-    if (otherActive === 0) plansError("At least one plan must stay visible to workspaces");
+    if (otherActive === 0) {
+      plansError("At least one plan must stay visible to workspaces", formData);
+    }
   }
 
   await db.$transaction(async (tx) => {
@@ -573,19 +596,23 @@ export async function savePlanDefinitionAction(formData: FormData) {
     meta: { name: input.name, isActive: input.isActive, isFeatured: input.isFeatured },
   });
   revalidatePlanPages();
-  redirect("/admin/plans?saved=Plan+updated");
+  plansSaved(formData, "Plan updated");
 }
 
 export async function deletePlanAction(formData: FormData) {
   const { session } = await requirePlatformAdmin("platform.plans.manage");
   const key = String(formData.get("key") ?? "").trim();
-  if (!isValidPlanKey(key)) plansError("Unknown plan");
+  if (!isValidPlanKey(key)) plansError("Unknown plan", formData);
   const plan = await db.plan.findUnique({ where: { key } });
-  if (!plan) plansError("Plan not found");
-  if (plan.isDefault || key === DEFAULT_PLAN_ID) plansError("The Starter plan cannot be deleted");
+  if (!plan) plansError("Plan not found", formData);
+  if (plan.isDefault || key === DEFAULT_PLAN_ID) {
+    plansError("The Starter plan cannot be deleted", formData);
+  }
 
   const fallback = await getDefaultPlan();
-  if (fallback.id === key) plansError("Choose another default plan before deleting this one");
+  if (fallback.id === key) {
+    plansError("Choose another default plan before deleting this one", formData);
+  }
 
   const result = await db.$transaction(async (tx) => {
     const subscriptions = await tx.subscription.updateMany({
@@ -612,10 +639,9 @@ export async function deletePlanAction(formData: FormData) {
     meta: { name: plan.name, movedTo: fallback.id, ...result },
   });
   revalidatePlanPages();
-  redirect(
-    `/admin/plans?saved=${encodeURIComponent(
-      `Plan deleted. ${result.subscriptions} workspace${result.subscriptions === 1 ? "" : "s"} moved to ${fallback.name}.`
-    )}`
+  plansSaved(
+    formData,
+    `Plan deleted. ${result.subscriptions} workspace${result.subscriptions === 1 ? "" : "s"} moved to ${fallback.name}.`
   );
 }
 
@@ -632,13 +658,17 @@ export async function createPromoCodeAction(formData: FormData) {
   const expiresRaw = String(formData.get("expiresAt") ?? "").trim();
   const expiresAt = parseAdminDate(expiresRaw);
 
-  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) redirect("/admin/plans?error=Promo+codes+use+3-32+letters%2C+numbers%2C+_or+-");
-  if (!(PROMO_KINDS as readonly string[]).includes(kind)) redirect("/admin/plans?error=Unknown+promo+type");
-  if (!Number.isFinite(value) || value <= 0 || (kind === "PERCENT" && value > 100)) {
-    redirect("/admin/plans?error=Invalid+promo+value");
+  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+    plansError("Promo codes use 3-32 letters, numbers, _ or -", formData);
   }
-  if (expiresRaw && !expiresAt) redirect("/admin/plans?error=Promo+expiry+date+is+not+valid");
-  if (planRaw && !planId) redirect("/admin/plans?error=Unknown+plan+for+promo");
+  if (!(PROMO_KINDS as readonly string[]).includes(kind)) {
+    plansError("Unknown promo type", formData);
+  }
+  if (!Number.isFinite(value) || value <= 0 || (kind === "PERCENT" && value > 100)) {
+    plansError("Invalid promo value", formData);
+  }
+  if (expiresRaw && !expiresAt) plansError("Promo expiry date is not valid", formData);
+  if (planRaw && !planId) plansError("Unknown plan for promo", formData);
 
   const optionalInt = (raw: string, max: number) => {
     if (!raw) return null;
@@ -647,7 +677,7 @@ export async function createPromoCodeAction(formData: FormData) {
   };
 
   if (await db.promoCode.findUnique({ where: { code }, select: { id: true } })) {
-    redirect("/admin/plans?error=That+promo+code+already+exists");
+    plansError("That promo code already exists", formData);
   }
 
   await db.promoCode.create({
@@ -671,14 +701,14 @@ export async function createPromoCodeAction(formData: FormData) {
     meta: { planId, kind, value },
   });
   revalidatePath("/admin/plans");
-  redirect(`/admin/plans?saved=Promo+${encodeURIComponent(code)}+created`);
+  plansSaved(formData, `Promo ${code} created`);
 }
 
 export async function togglePromoCodeAction(formData: FormData) {
   const { session } = await requirePlatformAdmin("platform.plans.manage");
   const id = String(formData.get("promoId") ?? "");
   const promo = await db.promoCode.findUnique({ where: { id } });
-  if (!promo) redirect("/admin/plans?error=Promo+not+found");
+  if (!promo) plansError("Promo not found", formData);
 
   await db.promoCode.update({ where: { id }, data: { active: !promo.active } });
   await audit({
@@ -687,19 +717,19 @@ export async function togglePromoCodeAction(formData: FormData) {
     target: promo.code,
   });
   revalidatePath("/admin/plans");
-  redirect("/admin/plans?saved=Promo+status+updated");
+  plansSaved(formData, "Promo status updated");
 }
 
 export async function deletePromoCodeAction(formData: FormData) {
   const { session } = await requirePlatformAdmin("platform.plans.manage");
   const id = String(formData.get("promoId") ?? "");
   const promo = await db.promoCode.findUnique({ where: { id }, select: { code: true } });
-  if (!promo) redirect("/admin/plans?error=Promo+not+found");
+  if (!promo) plansError("Promo not found", formData);
 
   await db.promoCode.delete({ where: { id } });
   await audit({ actorId: session.user.id, action: "admin.promo.deleted", target: promo.code });
   revalidatePath("/admin/plans");
-  redirect("/admin/plans?saved=Promo+deleted");
+  plansSaved(formData, "Promo deleted");
 }
 
 export async function saveSystemRibbonAction(formData: FormData) {
@@ -733,5 +763,5 @@ export async function saveSystemRibbonAction(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/admin/plans");
   revalidatePath("/dashboard");
-  redirect(enabled && message ? "/admin/plans?saved=System+update+ribbon+saved" : "/admin/plans?saved=System+update+ribbon+cleared");
+  plansSaved(formData, enabled && message ? "System update ribbon saved" : "System update ribbon cleared");
 }
