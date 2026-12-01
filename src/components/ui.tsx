@@ -135,6 +135,17 @@ export function StatusBadge({ status }: { status: string }) {
     GRADED: "green",
     RETURNED: "amber",
     SUSPENDED: "red",
+    SENT: "green",
+    FAILED: "red",
+    SENDING: "amber",
+    SCHEDULED: "sky",
+    SKIPPED: "slate",
+    QUEUED: "sky",
+    LEAD: "sky",
+    QUALIFIED: "brand",
+    CUSTOMER: "green",
+    PARTNER: "brand",
+    CHURNED: "slate",
   };
   const labels: Record<string, string> = {
     DRAFT: "Draft",
@@ -159,6 +170,17 @@ export function StatusBadge({ status }: { status: string }) {
     GRADED: "Graded",
     RETURNED: "Returned",
     SUSPENDED: "Suspended",
+    SENT: "Sent",
+    FAILED: "Failed",
+    SENDING: "Sending",
+    SCHEDULED: "Scheduled",
+    SKIPPED: "Skipped",
+    QUEUED: "Queued",
+    LEAD: "Lead",
+    QUALIFIED: "Qualified",
+    CUSTOMER: "Customer",
+    PARTNER: "Partner",
+    CHURNED: "Churned",
   };
   return <Badge tone={map[status] ?? "slate"}>{labels[status] ?? status}</Badge>;
 }

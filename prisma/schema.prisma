@@ -69,6 +69,9 @@ model User {
   workspaceMeetingsCreated  WorkspaceMeeting[]     @relation("WorkspaceMeetingCreator")
   crmContactsCreated        CrmContact[]           @relation("CrmContactCreator")
   crmCampaignsCreated       CrmCampaign[]          @relation("CrmCampaignCreator")
+  crmTemplatesCreated       CrmTemplate[]          @relation("CrmTemplateCreator")
+  crmSegmentsCreated        CrmSegment[]           @relation("CrmSegmentCreator")
+  crmActivities             CrmActivity[]          @relation("CrmActivityActor")
 }
 
 model Session {
@@ -1206,6 +1209,7 @@ model CrmContact {
   consentEmail    Boolean   @default(true)
   consentSms      Boolean   @default(true)
   consentWhatsapp Boolean   @default(true)
+  unsubscribedAt  DateTime?
   tenantId        String?
   createdById     String?
   lastContactedAt DateTime?
@@ -1215,9 +1219,11 @@ model CrmContact {
   tenant             Tenant?                @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   createdBy          User?                  @relation("CrmContactCreator", fields: [createdById], references: [id], onDelete: SetNull)
   campaignRecipients CrmCampaignRecipient[]
+  activities         CrmActivity[]
 
   @@index([stage, createdAt])
   @@index([tenantId])
+  @@index([unsubscribedAt])
 }
 
 /** A marketing campaign sent by email, SMS or WhatsApp. */
@@ -1227,23 +1233,34 @@ model CrmCampaign {
   channel       String    @default("EMAIL") // EMAIL | SMS | WHATSAPP
   subject       String    @default("")
   body          String
-  audience      String    @default("ALL") // ALL | TAG | STAGE | WORKSPACE
+  audience      String    @default("ALL") // ALL | TAG | STAGE | WORKSPACE | SEGMENT
   audienceValue String?
-  status        String    @default("DRAFT") // DRAFT | SENDING | SENT | FAILED | CANCELED
+  segmentId     String?
+  templateId    String?
+  status        String    @default("DRAFT") // DRAFT | SCHEDULED | SENDING | SENT | FAILED | CANCELED
   scheduledAt   DateTime?
   sentAt        DateTime?
+  canceledAt    DateTime?
   totalCount    Int       @default(0)
   sentCount     Int       @default(0)
   failedCount   Int       @default(0)
+  openedCount   Int       @default(0)
+  clickedCount  Int       @default(0)
+  unsubscribedCount Int   @default(0)
   createdById   String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   createdBy       User?                  @relation("CrmCampaignCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  segment         CrmSegment?            @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  template        CrmTemplate?           @relation(fields: [templateId], references: [id], onDelete: SetNull)
   recipients      CrmCampaignRecipient[]
   channelMessages ChannelMessage[]
+  activities      CrmActivity[]
 
   @@index([status, createdAt])
+  @@index([scheduledAt, status])
+  @@index([segmentId])
 }
 
 /** Per-contact delivery result for a campaign. */
@@ -1251,10 +1268,16 @@ model CrmCampaignRecipient {
   id         String    @id @default(cuid())
   campaignId String
   contactId  String?
+  trackingToken String? @unique
   name       String
   address    String
   status     String    @default("PENDING") // PENDING | SENT | FAILED | SKIPPED
   error      String?
+  openedAt   DateTime?
+  openCount  Int       @default(0)
+  clickedAt  DateTime?
+  clickCount Int       @default(0)
+  unsubscribedAt DateTime?
   sentAt     DateTime?
   createdAt  DateTime  @default(now())
 
@@ -1262,6 +1285,7 @@ model CrmCampaignRecipient {
   contact  CrmContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
 
   @@index([campaignId, status])
+  @@index([trackingToken])
 }
 
 /** Outbound SMS and WhatsApp history, including campaign sends. */
@@ -1282,5 +1306,57 @@ model ChannelMessage {
   tenant   Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([channel, createdAt])
+  @@index([campaignId])
+}
+
+/** Reusable marketing copy for email, SMS and WhatsApp. */
+model CrmTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  channel     String   @default("EMAIL") // EMAIL | SMS | WHATSAPP
+  subject     String   @default("")
+  body        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User?         @relation("CrmTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  campaigns CrmCampaign[]
+
+  @@index([channel, updatedAt])
+}
+
+/** A saved dynamic audience definition for campaigns. */
+model CrmSegment {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String   @default("")
+  filters     String   @default("{}") // JSON contact filters
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User?         @relation("CrmSegmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  campaigns CrmCampaign[]
+
+  @@index([updatedAt])
+}
+
+/** Timeline of marketing and sales activity for a contact. */
+model CrmActivity {
+  id         String   @id @default(cuid())
+  contactId  String
+  type       String   @default("NOTE") // NOTE | CAMPAIGN | STAGE | CONSENT | IMPORT | UNSUBSCRIBE
+  summary    String
+  detail     String?
+  actorId    String?
+  campaignId String?
+  createdAt  DateTime @default(now())
+
+  contact  CrmContact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  actor    User?       @relation("CrmActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+  campaign CrmCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([contactId, createdAt])
   @@index([campaignId])
 }

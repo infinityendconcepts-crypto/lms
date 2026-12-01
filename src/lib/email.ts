@@ -136,6 +136,7 @@ export async function sendEmail(input: {
   to: string;
   subject: string;
   body: string;
+  html?: string;
   tenantId?: string | null;
   kind?: string;
 }) {
@@ -157,6 +158,7 @@ export async function sendEmail(input: {
         to: input.to,
         subject: input.subject,
         text: input.body,
+        ...(input.html ? { html: input.html } : {}),
         replyTo: cfg.replyTo,
       });
       await db.emailMessage.update({

@@ -68,7 +68,11 @@ workspace switcher, and can be removed at any time.
   notes, CSV export and term summaries.
 - **Billing & plans** — Starter, Growth and Scale plans, configurable monthly/quarterly/annual
   intervals, trials, usage limits, recorded invoices and a payment-confirmation workflow.
-- **Platform admin** — dedicated pages for workspaces, payments/billing, plans/promotions, people,
+- **Platform finance** — invoice register, subscription renewals, payment history and revenue
+  overview, with invoice actions redirecting to `/admin/finance`.
+- **Marketing CRM** — contacts, workspace-owner import, CSV import/export, saved segments, reusable
+  templates, email/SMS/WhatsApp campaigns, scheduling, open/click tracking and unsubscribe handling.
+- **Platform admin** — dedicated pages for workspaces, finance, CRM, plans/promotions, people,
   email outbox, logs and support, plus workspace details, subscriptions, trials, cancellation and
   suspension.
 - **Support desk** — workspace users open tickets and get email/in-app replies; super admins triage,
@@ -205,17 +209,24 @@ admin area has a persistent side menu; `/admin` redirects to the overview.
   workspace health alerts, with level/source filters and search.
 - **Workspaces** (`/admin/workspaces`) creates workspaces, edits details and subscriptions, extends
   trials and suspends/restores access.
-- **Payments & billing** (`/admin/billing`) uses tabs for gateway/default settings, payment-request
-  confirmation and issued invoices. Invoices can be created, edited, deleted and marked paid, unpaid
-  or void.
+- **Payments & billing** (`/admin/billing`) uses tabs for gateway/default settings and payment-request
+  confirmation. Invoice management lives in `/admin/finance`, and `/admin/billing?tab=invoices`
+  redirects there. Invoices can be created, edited, deleted and marked paid, unpaid or void.
+- **Finance** (`/admin/finance`) is the invoice and revenue hub: overview metrics, subscriptions,
+  payment history, renewals and the invoice manager.
+- **CRM & marketing** (`/admin/crm`) holds contacts, campaigns, templates and saved segments. Contacts
+  can be created manually, imported from CSV, exported back to CSV, bulk-edited or synced from
+  workspace owners. Campaigns can be drafted, tested, sent immediately, scheduled, retried, canceled
+  or duplicated.
 - **Plans & promotions** (`/admin/plans`) manages the shared plan catalogue: add, edit, hide and
   delete plans, set prices/limits/features, billing intervals and the featured plan, and manage promo
   codes and the site ribbon.
 - **Team & roles** (`/admin/team`) replaces the old People page. It assigns platform roles, manages a
   permission catalogue with role CRUD, and schedules time-based cover when someone is off or on leave.
   `/admin/people` redirects here.
-- **Settings** (`/admin/settings`) stores platform-wide SMTP delivery. Passwords are encrypted with
-  `AI_SECRET`/`AUTH_SECRET` and are never shown again.
+- **Settings** (`/admin/settings`) stores platform-wide SMTP delivery, SMS providers (Twilio,
+  Africa's Talking or a custom endpoint) and WhatsApp providers (Meta Cloud API or Twilio). Passwords
+  and tokens are encrypted with `AI_SECRET`/`AUTH_SECRET` and are never shown again.
 - **Email outbox** (`/admin/outbox`) inspects the most recent messages.
 
 Plans are database-backed and are the single source for signup, workspace billing and platform
@@ -236,6 +247,32 @@ inside every Server Action as well as on pages. Time-boxed delegations add a rol
 while the cover window is active, so leave cover expires automatically. All admin mutations are
 audited. Operational errors and warnings are persisted to `SystemLog` so they can be reviewed after
 the fact.
+
+## Marketing campaigns and channel dispatch
+
+Platform admins with `platform.crm.manage` open `/admin/crm`. Contacts store stage, source, tags and
+per-channel marketing consent. CSV imports are deduplicated by email or phone and only overwrite the
+columns a file actually supplies, so partial re-imports do not blank out existing details.
+
+Campaigns can target all contacts, a tag, a stage, a workspace or a saved segment. Email campaigns
+use the configured SMTP transport and add open tracking, click tracking and an unsubscribe footer.
+SMS and WhatsApp campaigns use the providers saved under **Settings → SMS / WhatsApp**, and every
+send is recorded in the delivery log. Test sends use sample merge values without creating recipient
+rows.
+
+Draft campaigns can be sent immediately, scheduled for later or duplicated. Recipients are prepared
+once and dispatched in batches, so a large campaign does not block the admin request. Scheduled and
+in-progress campaigns are processed by `GET`/`POST /api/crm/dispatch`; protect it with
+`CRM_CRON_SECRET` and call it from cron every few minutes:
+
+```bash
+*/5 * * * * curl -fsS -H "Authorization: Bearer $CRM_CRON_SECRET" https://example.com/api/crm/dispatch >/dev/null
+```
+
+Tracking pixels, click redirects and unsubscribe pages live under `/api/crm/track/*` and
+`/unsubscribe/[token]` and do not require a login. Set `APP_URL` to the public site URL so those
+links resolve correctly. Unsubscribing from one channel turns off all marketing consent for the
+contact; essential account and billing email is unaffected.
 
 ## Payment confirmation workflow
 
