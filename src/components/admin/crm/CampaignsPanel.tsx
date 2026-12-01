@@ -63,6 +63,7 @@ export function CampaignsPanel({
   segments,
   tenants,
   tags,
+  templates,
   smsReady,
   whatsappReady,
   sentCount,
@@ -72,6 +73,7 @@ export function CampaignsPanel({
   segments: { id: string; name: string }[];
   tenants: { id: string; name: string }[];
   tags: string[];
+  templates: { id: string; name: string; channel: string; subject: string; body: string }[];
   smsReady: boolean;
   whatsappReady: boolean;
   sentCount: number;
@@ -132,6 +134,7 @@ export function CampaignsPanel({
             segments={segments}
             tenants={tenants}
             tags={tags}
+            templates={templates}
           />
           <div className="sm:col-span-2">
             <SubmitButton pendingText="Creating campaign…">Create campaign</SubmitButton>

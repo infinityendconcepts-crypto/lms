@@ -1,3 +1,5 @@
+import { MessageComposer } from "@/components/admin/crm/MessageComposer";
+import { TemplateApply } from "@/components/admin/crm/TemplateApply";
 import {
   CRM_CHANNELS,
   CRM_SOURCES,
@@ -244,6 +246,7 @@ export function CampaignFields({
   segments,
   tenants,
   tags,
+  templates = [],
   includeSchedule = true,
 }: {
   campaign?: CampaignFieldsValue;
@@ -251,6 +254,7 @@ export function CampaignFields({
   segments: { id: string; name: string }[];
   tenants: { id: string; name: string }[];
   tags: string[];
+  templates?: { id: string; name: string; channel: string; subject: string; body: string }[];
   includeSchedule?: boolean;
 }) {
   return (
@@ -298,6 +302,11 @@ export function CampaignFields({
           maxLength={200}
         />
       </div>
+      {templates.length > 0 && (
+        <div className="sm:col-span-2">
+          <TemplateApply templates={templates} subjectId={`${prefix}-subject`} bodyId={`${prefix}-body`} />
+        </div>
+      )}
       <div>
         <label className="label" htmlFor={`${prefix}-audience`}>
           Audience
@@ -365,23 +374,13 @@ export function CampaignFields({
         </div>
       )}
       <div className="sm:col-span-2">
-        <label className="label" htmlFor={`${prefix}-body`}>
-          Message
-        </label>
-        <textarea
+        <MessageComposer
           id={`${prefix}-body`}
           name="body"
-          rows={6}
-          className="textarea text-[12px]"
           defaultValue={campaign?.body ?? ""}
           placeholder={"Hi {{first_name}},\n\nWe'd love to show you what's new at {{company}}…"}
-          required
-          maxLength={4000}
+          hint="Merge fields personalise each message. Email campaigns also get unsubscribe footer and open/click tracking."
         />
-        <p className="mt-1 text-[10px] text-slate-400">
-          Merge fields: {"{{name}}"}, {"{{first_name}}"}, {"{{email}}"}, {"{{company}}"}. Email
-          campaigns also get an unsubscribe footer and open/click tracking.
-        </p>
       </div>
       <datalist id="crm-audience-options">
         {CRM_STAGES.map((option) => (
@@ -460,21 +459,13 @@ export function TemplateFields({
         />
       </div>
       <div className="sm:col-span-2">
-        <label className="label" htmlFor={`${prefix}-body`}>
-          Message
-        </label>
-        <textarea
+        <MessageComposer
           id={`${prefix}-body`}
           name="body"
           rows={5}
-          className="textarea text-[12px]"
           defaultValue={template?.body ?? ""}
-          required
-          maxLength={4000}
+          hint="Reusable template copy. Merge fields are supported when used in campaigns."
         />
-        <p className="mt-1 text-[10px] text-slate-400">
-          Reuse templates when creating campaigns. Merge fields are supported.
-        </p>
       </div>
     </>
   );

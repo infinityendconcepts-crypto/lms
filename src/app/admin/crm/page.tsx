@@ -162,6 +162,7 @@ export default async function Page({
           segments={segments.map((segment) => ({ id: segment.id, name: segment.name }))}
           tenants={tenants}
           tags={tags}
+          templates={templates.map((t) => ({ id: t.id, name: t.name, channel: t.channel, subject: t.subject, body: t.body }))}
           smsReady={smsReady}
           whatsappReady={whatsappReady}
           sentCount={sentCount}

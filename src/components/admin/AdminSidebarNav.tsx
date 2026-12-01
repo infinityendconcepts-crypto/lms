@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
   Building2,
   CreditCard,
   Globe2,
@@ -42,6 +43,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
     items: [
       { href: "/admin/workspaces", label: "Workspaces", icon: Building2 },
       { href: "/admin/finance", label: "Finance", icon: Wallet },
+      { href: "/admin/reports", label: "Reports", icon: BarChart3 },
       { href: "/admin/billing", label: "Payments & billing", icon: CreditCard },
       { href: "/admin/plans", label: "Plans & promotions", icon: Tag },
       { href: "/admin/crm", label: "CRM & marketing", icon: Megaphone },

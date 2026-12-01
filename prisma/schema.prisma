@@ -72,6 +72,7 @@ model User {
   crmTemplatesCreated       CrmTemplate[]          @relation("CrmTemplateCreator")
   crmSegmentsCreated        CrmSegment[]           @relation("CrmSegmentCreator")
   crmActivities             CrmActivity[]          @relation("CrmActivityActor")
+  quotesCreated             Quote[]                @relation("QuoteCreator")
 }
 
 model Session {
@@ -168,6 +169,7 @@ model Tenant {
   supportTickets     SupportTicket[]
   payments           Payment[]
   invoices           Invoice[]
+  quotes             Quote[]
   meetingIntegrations MeetingIntegration[]
   workspaceMeetings   WorkspaceMeeting[]
   crmContacts         CrmContact[]
@@ -1081,6 +1083,36 @@ model Invoice {
   tenant       Tenant?       @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
   createdBy    User?         @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+/**
+ * A sales quote / proposal. Quotes can be drafted, sent to a customer,
+ * accepted, declined, expired or voided. Accepted quotes can be converted
+ * into invoices by the finance team.
+ */
+model Quote {
+  id          String    @id @default(cuid())
+  quoteNumber String    @unique
+  tenantId    String?
+  title       String
+  customer    String?
+  customerEmail String?
+  amount      Float
+  currency    String    @default("ZAR")
+  status      String    @default("DRAFT") // DRAFT | SENT | ACCEPTED | DECLINED | EXPIRED | VOID
+  validUntil  DateTime?
+  acceptedAt  DateTime?
+  notes       String?
+  lineItems   String    @default("[]") // JSON: [{description, quantity, unitPrice}]
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant    Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("QuoteCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([tenantId, createdAt])

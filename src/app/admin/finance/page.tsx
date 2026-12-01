@@ -12,6 +12,7 @@ import {
 import { db } from "@/lib/db";
 import { ActionNotice } from "@/components/admin/ActionNotice";
 import { InvoiceManager } from "@/components/admin/InvoiceManager";
+import { QuoteManager } from "@/components/admin/QuoteManager";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Badge, PageHeader, Stat, StatusBadge, Tabs } from "@/components/ui";
 import {
@@ -41,8 +42,8 @@ import { cn, formatDate, formatMoney } from "@/lib/utils";
 export const metadata = { title: "Finance · Platform admin" };
 export const dynamic = "force-dynamic";
 
-type Tab = "overview" | "subscriptions" | "payments" | "invoices";
-const TABS: Tab[] = ["overview", "subscriptions", "payments", "invoices"];
+type Tab = "overview" | "subscriptions" | "payments" | "invoices" | "quotes";
+const TABS: Tab[] = ["overview", "subscriptions", "payments", "invoices", "quotes"];
 const PAYMENT_STATUSES = ["PENDING", "CONFIRMED", "REJECTED"] as const;
 type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
@@ -82,7 +83,7 @@ export default async function Page({
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const renewalWindow = new Date(now.getTime() + 30 * 86_400_000);
 
-  const [planCatalog, subscriptions, payments, invoices, tenants, collectedPayments] =
+  const [planCatalog, subscriptions, payments, invoices, quotes, tenants, collectedPayments] =
     await Promise.all([
       getPlanCatalog(),
       db.subscription.findMany({
@@ -104,6 +105,11 @@ export default async function Page({
         take: 200,
       }),
       db.invoice.findMany({
+        include: { tenant: { select: { name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      db.quote.findMany({
         include: { tenant: { select: { name: true } } },
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -190,6 +196,11 @@ export default async function Page({
   }
   if (canManageInvoices) {
     tabs.push({ href: tabHref("invoices"), label: "Invoices", count: unpaidInvoices.length });
+    tabs.push({
+      href: tabHref("quotes"),
+      label: "Quotes",
+      count: quotes.filter((q) => ["DRAFT", "SENT"].includes(q.status)).length,
+    });
   }
 
   const statusFilters: { value: PaymentStatus | null; label: string }[] = [
@@ -757,6 +768,14 @@ export default async function Page({
       {tab === "invoices" && (
         <InvoiceManager
           invoices={invoices}
+          tenants={tenants}
+          canManage={canManageInvoices}
+        />
+      )}
+
+      {tab === "quotes" && (
+        <QuoteManager
+          quotes={quotes}
           tenants={tenants}
           canManage={canManageInvoices}
         />

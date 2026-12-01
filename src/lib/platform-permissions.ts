@@ -123,6 +123,7 @@ export const DEFAULT_PLATFORM_ROLES: DefaultPlatformRole[] = [
       "platform.billing.manage",
       "platform.invoices.manage",
       "platform.finance.manage",
+      "platform.reports.view",
       "platform.plans.manage",
       "platform.logs.view",
     ],
@@ -157,8 +158,8 @@ export const DEFAULT_PLATFORM_ROLES: DefaultPlatformRole[] = [
   {
     key: "AUDITOR",
     name: "Auditor",
-    description: "Read-only access to the platform overview and logs.",
-    permissions: ["platform.overview.view", "platform.logs.view", "platform.outbox.view"],
+    description: "Read-only access to the platform overview, reports and logs.",
+    permissions: ["platform.overview.view", "platform.reports.view", "platform.logs.view", "platform.outbox.view"],
   },
 ];
 
@@ -169,6 +170,7 @@ export const ADMIN_PAGE_PERMISSION: Record<string, string> = {
   "/admin/workspaces": "platform.workspaces.manage",
   "/admin/billing": "platform.billing.manage",
   "/admin/finance": "platform.finance.manage",
+  "/admin/reports": "platform.reports.view",
   "/admin/crm": "platform.crm.manage",
   "/admin/plans": "platform.plans.manage",
   "/admin/team": "platform.team.view",
@@ -183,6 +185,9 @@ export function canViewAdminPage(permissions: string[], href: string) {
       hasPlatformPermission(permissions, "platform.finance.manage") ||
       hasPlatformPermission(permissions, "platform.invoices.manage")
     );
+  }
+  if (href === "/admin/reports" || href.startsWith("/admin/reports/")) {
+    return hasPlatformPermission(permissions, "platform.reports.view");
   }
   const permission = Object.entries(ADMIN_PAGE_PERMISSION).find(
     ([path]) => href === path || href.startsWith(`${path}/`)

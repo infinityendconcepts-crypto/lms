@@ -146,6 +146,10 @@ export function StatusBadge({ status }: { status: string }) {
     CUSTOMER: "green",
     PARTNER: "brand",
     CHURNED: "slate",
+    ACCEPTED: "green",
+    DECLINED: "red",
+    EXPIRED: "amber",
+    QUOTE: "sky",
   };
   const labels: Record<string, string> = {
     DRAFT: "Draft",
@@ -181,6 +185,10 @@ export function StatusBadge({ status }: { status: string }) {
     CUSTOMER: "Customer",
     PARTNER: "Partner",
     CHURNED: "Churned",
+    ACCEPTED: "Accepted",
+    DECLINED: "Declined",
+    EXPIRED: "Expired",
+    QUOTE: "Quote",
   };
   return <Badge tone={map[status] ?? "slate"}>{labels[status] ?? status}</Badge>;
 }
