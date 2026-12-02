@@ -58,7 +58,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             </span>
             <ChevronDown className="size-4 text-slate-400 transition group-open:rotate-180" />
           </summary>
-          <div className="border-t border-slate-800 px-3 pb-5 pt-4">
+          <div className="thin-scroll max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-slate-800 px-3 pb-5 pt-4">
             <AdminSidebarNav permissions={access.permissions} />
             <Link
               href="/dashboard"

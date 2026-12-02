@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -328,6 +335,7 @@ export function AttemptRunner({
                     <MediaBlock url={question.mediaUrl} />
                     <div className="mt-4">
                       <AnswerInput
+                        key={question.id}
                         question={question}
                         response={responses[question.id] ?? {}}
                         onChange={(response) => update(question.id, response)}
@@ -729,10 +737,26 @@ function MatchingAnswer({
 }) {
   const [over, setOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const pointerDrag = useRef<{
+    pointerId: number;
+    optionId: string;
+    startX: number;
+    startY: number;
+    active: boolean;
+  } | null>(null);
+  const suppressClick = useRef(false);
 
   function setPair(leftId: string, rightId: string) {
     if (!rightId) return;
-    onChange({ ...pairs, [leftId]: rightId });
+    const next = { ...pairs };
+    // A match can only be used once. Dropping it on another row moves it.
+    for (const [key, value] of Object.entries(next)) {
+      if (value === rightId) delete next[key];
+    }
+    next[leftId] = rightId;
+    onChange(next);
+    setSelected(null);
   }
 
   function clearPair(leftId: string) {
@@ -741,13 +765,103 @@ function MatchingAnswer({
     onChange(next);
   }
 
+  function toggleSelected(optionId: string) {
+    setSelected((current) => (current === optionId ? null : optionId));
+  }
+
+  function slotAtPoint(x: number, y: number) {
+    const element = document.elementFromPoint(x, y);
+    return element instanceof Element
+      ? (element.closest<HTMLElement>("[data-match-slot]")?.dataset.matchSlot ?? null)
+      : null;
+  }
+
+  function beginPointerDrag(event: ReactPointerEvent<HTMLDivElement>, optionId: string) {
+    if (event.pointerType === "mouse") return;
+    pointerDrag.current = {
+      pointerId: event.pointerId,
+      optionId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+    };
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Synthetic pointer events have no active pointer to capture.
+    }
+  }
+
+  function movePointerDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = pointerDrag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const distance = Math.hypot(
+      event.clientX - current.startX,
+      event.clientY - current.startY
+    );
+    if (!current.active && distance < 8) return;
+    current.active = true;
+    setDragging(current.optionId);
+    setSelected(null);
+    setOver(slotAtPoint(event.clientX, event.clientY));
+    event.preventDefault();
+  }
+
+  function endPointerDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const current = pointerDrag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    pointerDrag.current = null;
+    releaseCapture(event);
+
+    if (current.active) {
+      const leftId = slotAtPoint(event.clientX, event.clientY);
+      if (leftId) setPair(leftId, current.optionId);
+    } else {
+      toggleSelected(current.optionId);
+    }
+
+    // A tap also emits a click; let the pointer handler own the action.
+    suppressClick.current = true;
+    window.setTimeout(() => {
+      suppressClick.current = false;
+    }, 300);
+    setDragging(null);
+    setOver(null);
+  }
+
+  function releaseCapture(event: ReactPointerEvent<HTMLDivElement>) {
+    try {
+      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Capture was never taken.
+    }
+  }
+
+  function cancelPointerDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    pointerDrag.current = null;
+    releaseCapture(event);
+    setDragging(null);
+    setOver(null);
+  }
+
+  function handleBankClick(optionId: string) {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    toggleSelected(optionId);
+  }
+
   return (
     <div className="space-y-4">
       <p className="text-[10px] font-semibold text-slate-500">
-        Drag a match from the bank onto each item, or drop a different match to replace it.
+        Drag a match from the bank onto each item, or tap a match then tap a slot. Drop a different
+        match to replace it.
       </p>
       <div className="space-y-2">
-        {left.map((item) => {
+        {left.map((item, index) => {
           const matchedId = pairs[item.id];
           const matched = right.find((r) => r.id === matchedId);
           const active = over === item.id;
@@ -757,6 +871,19 @@ function MatchingAnswer({
                 <MathText content={item.text} inline />
               </div>
               <div
+                role="button"
+                tabIndex={0}
+                aria-label={`Match slot for item ${index + 1}`}
+                data-match-slot={item.id}
+                onClick={() => {
+                  if (selected) setPair(item.id, selected);
+                }}
+                onKeyDown={(e) => {
+                  if ((e.key === "Enter" || e.key === " ") && selected) {
+                    e.preventDefault();
+                    setPair(item.id, selected);
+                  }
+                }}
                 onDragOver={(e) => {
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "move";
@@ -776,7 +903,8 @@ function MatchingAnswer({
                     ? "border-brand-400 bg-brand-50/70"
                     : matched
                       ? "border-emerald-300 bg-emerald-50/50"
-                      : "border-slate-200 bg-white"
+                      : "border-slate-200 bg-white",
+                  selected && "cursor-pointer"
                 )}
               >
                 {matched ? (
@@ -786,7 +914,10 @@ function MatchingAnswer({
                     </span>
                     <button
                       type="button"
-                      onClick={() => clearPair(item.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clearPair(item.id);
+                      }}
                       className="shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold text-slate-400 hover:bg-white hover:text-rose-600"
                       title="Remove match"
                     >
@@ -794,7 +925,9 @@ function MatchingAnswer({
                     </button>
                   </>
                 ) : (
-                  <span className="text-slate-400">Drop a match here…</span>
+                  <span className="text-slate-400">
+                    {selected ? "Tap to place match…" : "Drop a match here…"}
+                  </span>
                 )}
               </div>
             </div>
@@ -810,7 +943,10 @@ function MatchingAnswer({
             return (
               <div
                 key={option.id}
+                role="button"
+                tabIndex={0}
                 draggable
+                aria-pressed={selected === option.id}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", option.id);
                   e.dataTransfer.effectAllowed = "move";
@@ -820,13 +956,26 @@ function MatchingAnswer({
                   setDragging(null);
                   setOver(null);
                 }}
+                onPointerDown={(e) => beginPointerDrag(e, option.id)}
+                onPointerMove={movePointerDrag}
+                onPointerUp={endPointerDrag}
+                onPointerCancel={cancelPointerDrag}
+                onClick={() => handleBankClick(option.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggleSelected(option.id);
+                  }
+                }}
                 className={cn(
-                  "cursor-grab select-none rounded-xl border px-3 py-2 text-sm shadow-sm transition active:cursor-grabbing",
+                  "cursor-grab touch-none select-none rounded-xl border px-3 py-2 text-sm shadow-sm transition active:cursor-grabbing",
                   dragging === option.id
                     ? "border-brand-400 bg-brand-50 opacity-60"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:bg-brand-50/40"
+                    : selected === option.id
+                      ? "border-brand-400 bg-brand-50 ring-2 ring-brand-200"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:bg-brand-50/40"
                 )}
-                title="Drag onto a matching item"
+                title="Drag onto a matching item, or tap to select then tap a slot"
               >
                 <MathText content={option.text} inline />
                 {assignedLabel >= 0 && (
@@ -879,6 +1028,7 @@ function CaseStudyQuestion({
               <MathText content={sub.prompt || "_No prompt_"} />
             </div>
             <AnswerInput
+              key={sub.id}
               sub
               question={{ type: sub.type, data: JSON.stringify(sub.data) }}
               response={nested[sub.id] ?? {}}

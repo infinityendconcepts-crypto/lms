@@ -212,7 +212,7 @@ export function MobileNav({
           <path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" />
         </svg>
       </summary>
-      <div className="absolute top-11 left-0 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+      <div className="thin-scroll absolute top-11 left-0 z-50 max-h-[calc(100dvh-5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
         <div className="mb-3 rounded-xl bg-slate-50 px-3 py-2">
           <p className="truncate text-xs font-bold text-slate-900">{tenantName}</p>
           <p className="text-[10px] text-slate-500">
