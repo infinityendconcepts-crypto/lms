@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   ClipboardCheck,
   Download,
   FileBarChart,
@@ -11,8 +12,14 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireTenant } from "@/lib/tenant";
-import { getWorkspaceReport } from "@/lib/reporting";
+import { getTermSummaries, getWorkspaceReport } from "@/lib/reporting";
 import { RISK_BANDS, RISK_META } from "@/lib/ai/format";
+import {
+  academicTermBounds,
+  academicTermLabel,
+  parseAcademicTerms,
+  resolveAcademicTerm,
+} from "@/lib/terms";
 import { Badge, EmptyState, PageHeader, Stat, StatusBadge } from "@/components/ui";
 import { ChartExportButton } from "@/components/ChartExport";
 import { BarChart, ChartCard, HorizontalBarChart, ScoreDistributionChart } from "@/components/charts";
@@ -45,7 +52,7 @@ function SegmentedBar({ segments }: { segments: Segment[] }) {
 export default async function ReportingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string; error?: string }>;
+  searchParams: Promise<{ course?: string; term?: string; error?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireTenant("TEACHER");
@@ -57,9 +64,26 @@ export default async function ReportingPage({
   });
   const selectedCourse =
     sp.course && courseOptions.some((course) => course.id === sp.course) ? sp.course : null;
-  const report = await getWorkspaceReport(ctx.tenant.id, selectedCourse);
-  const exportQuery = selectedCourse ? `&course=${selectedCourse}` : "";
-  const scopeLabel = selectedCourse ? "course" : "workspace";
+  const terms = parseAcademicTerms(ctx.tenant.settings);
+  const selectedTerm = resolveAcademicTerm(terms, sp.term);
+  const [report, termSummaries] = await Promise.all([
+    getWorkspaceReport(
+      ctx.tenant.id,
+      selectedCourse,
+      selectedTerm ? academicTermBounds(selectedTerm) : null
+    ),
+    getTermSummaries(ctx.tenant.id, selectedCourse, terms),
+  ]);
+  const exportParams = new URLSearchParams();
+  if (selectedCourse) exportParams.set("course", selectedCourse);
+  if (selectedTerm) exportParams.set("term", selectedTerm.id);
+  const exportQuery = exportParams.size ? `&${exportParams.toString()}` : "";
+  const scopeLabel = [
+    selectedCourse ? "course" : "workspace",
+    selectedTerm ? selectedTerm.name.toLowerCase().replace(/\s+/g, "-") : null,
+  ]
+    .filter(Boolean)
+    .join("-");
   const attemptScores = report.attemptRows
     .filter((attempt) => attempt.status !== "IN_PROGRESS")
     .map((attempt) => attempt.score);
@@ -80,10 +104,9 @@ export default async function ReportingPage({
       <PageHeader
         eyebrow="People & insight"
         title="Reporting"
-        subtitle={`A workspace-wide view of learning, attendance and outcomes. Generated ${formatDate(
-          new Date(report.generatedAt),
-          true
-        )}.`}
+        subtitle={`A workspace-wide view of learning, attendance and outcomes${
+          selectedTerm ? ` for ${selectedTerm.name} (${academicTermLabel(selectedTerm)})` : ""
+        }. Generated ${formatDate(new Date(report.generatedAt), true)}.`}
         actions={
           <div className="flex flex-wrap gap-2">
             <a href={`/api/reporting/export?type=courses${exportQuery}`} className="btn-secondary btn-sm">
@@ -125,16 +148,35 @@ export default async function ReportingPage({
               ))}
             </select>
           </div>
+          <div>
+            <label className="label" htmlFor="report-term">
+              Term <span className="font-normal normal-case text-slate-400">(optional)</span>
+            </label>
+            <select
+              id="report-term"
+              name="term"
+              defaultValue={selectedTerm?.id ?? ""}
+              className="select w-52 sm:w-60"
+            >
+              <option value="">All time</option>
+              {terms.map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.name} · {academicTermLabel(term)}
+                </option>
+              ))}
+            </select>
+          </div>
           <button type="submit" className="btn-secondary btn-sm">
             Apply
           </button>
-          {selectedCourse && (
+          {(selectedCourse || selectedTerm) && (
             <Link href="/dashboard/reporting" className="btn-ghost btn-sm">
               Clear
             </Link>
           )}
         </form>
         <p className="text-[11px] text-slate-400">
+          {selectedTerm ? `${selectedTerm.name} · ` : ""}
           {report.courses} course{report.courses === 1 ? "" : "s"} · {report.assessments} assessments ·{" "}
           {report.attempts} attempts
         </p>
@@ -371,6 +413,93 @@ export default async function ReportingPage({
           />
         </ChartCard>
       </div>
+
+      <section className="card mt-5 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <CalendarDays className="size-4 text-brand-500" /> Term performance
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              Side-by-side summaries for every configured academic term. Pick a term above to scope the
+              whole report.
+            </p>
+          </div>
+          <Badge tone="brand">{terms.length} terms</Badge>
+        </div>
+        {termSummaries.length === 0 ? (
+          <div className="p-5">
+            <EmptyState
+              title="No academic terms configured"
+              description="Add terms under Settings → Workspace to compare performance by term."
+            />
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Term</th>
+                  <th>Dates</th>
+                  <th>Learners</th>
+                  <th>Attempts</th>
+                  <th>Avg score</th>
+                  <th>Pass rate</th>
+                  <th>Attendance</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {termSummaries.map((term) => {
+                  const active = selectedTerm?.id === term.id;
+                  return (
+                    <tr key={term.id} className={active ? "bg-brand-50/50" : undefined}>
+                      <td className="font-semibold text-slate-800">
+                        {term.name}
+                        {active && <span className="ml-2 text-[10px] font-bold uppercase text-brand-600">Selected</span>}
+                      </td>
+                      <td className="text-[11px] text-slate-500">
+                        {formatDate(`${term.start}T12:00:00.000Z`)} –{" "}
+                        {formatDate(`${term.end}T12:00:00.000Z`)}
+                      </td>
+                      <td>{term.learners}</td>
+                      <td>{term.attempts}</td>
+                      <td>{term.averageScore}%</td>
+                      <td>
+                        <Badge
+                          tone={
+                            term.scoredAttempts === 0
+                              ? "slate"
+                              : term.passRate >= 70
+                                ? "green"
+                                : term.passRate >= 50
+                                  ? "amber"
+                                  : "red"
+                          }
+                        >
+                          {term.scoredAttempts === 0 ? "No data" : `${term.passRate}%`}
+                        </Badge>
+                      </td>
+                      <td>{term.attendanceRate}%</td>
+                      <td className="text-right">
+                        <Link
+                          href={`/dashboard/reporting?${new URLSearchParams({
+                            ...(selectedCourse ? { course: selectedCourse } : {}),
+                            ...(active ? {} : { term: term.id }),
+                          }).toString()}`}
+                          className="text-[11px] font-semibold text-brand-600 hover:text-brand-700"
+                        >
+                          {active ? "Clear term" : "View term"}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section className="card mt-5 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">

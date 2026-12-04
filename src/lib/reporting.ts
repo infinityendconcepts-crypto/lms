@@ -5,6 +5,9 @@
 import { db } from "@/lib/db";
 import { buildStudentFeatures } from "@/lib/ai/analytics";
 import { RISK_BANDS, type RiskBand } from "@/lib/ai/format";
+import { academicTermBounds, type AcademicTerm } from "@/lib/terms";
+
+export type ReportRange = { from: Date; to: Date };
 
 export type ReportCourseRow = {
   id: string;
@@ -42,6 +45,19 @@ export type ReportAttemptRow = {
   score: number;
   startedAt: string | null;
   submittedAt: string | null;
+};
+
+export type ReportTermRow = {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  learners: number;
+  attempts: number;
+  scoredAttempts: number;
+  averageScore: number;
+  passRate: number;
+  attendanceRate: number;
 };
 
 export type WorkspaceReport = {
@@ -88,10 +104,12 @@ function attendanceRate(records: { status: string }[]) {
 
 export async function getWorkspaceReport(
   tenantId: string,
-  courseId?: string | null
+  courseId?: string | null,
+  range?: ReportRange | null
 ): Promise<WorkspaceReport> {
   const courseFilter = courseId ? { id: courseId, tenantId } : { tenantId };
   const attendanceFilter = courseId ? { tenantId, courseId } : { tenantId };
+  const activityRange = range ? { gte: range.from, lte: range.to } : undefined;
 
   const [courses, enrollments, assessments, attempts, attendanceRecords, publishedLessons, completions, studentCount, features] =
     await Promise.all([
@@ -109,7 +127,11 @@ export async function getWorkspaceReport(
         select: { id: true, courseId: true },
       }),
       db.attempt.findMany({
-        where: { tenantId, ...(courseId ? { assessment: { courseId } } : {}) },
+        where: {
+          tenantId,
+          ...(courseId ? { assessment: { courseId } } : {}),
+          ...(activityRange ? { startedAt: activityRange } : {}),
+        },
         include: {
           assessment: { select: { title: true, courseId: true, passScore: true } },
           student: { select: { name: true, email: true } },
@@ -117,7 +139,12 @@ export async function getWorkspaceReport(
         orderBy: { startedAt: "desc" },
       }),
       db.attendanceRecord.findMany({
-        where: { session: attendanceFilter },
+        where: {
+          session: {
+            ...attendanceFilter,
+            ...(activityRange ? { date: activityRange } : {}),
+          },
+        },
         select: { status: true, session: { select: { courseId: true } } },
       }),
       db.lesson.findMany({
@@ -125,11 +152,19 @@ export async function getWorkspaceReport(
         select: { id: true, courseId: true },
       }),
       db.lessonCompletion.findMany({
-        where: { lesson: { course: courseFilter } },
+        where: {
+          lesson: { course: courseFilter },
+          ...(activityRange ? { completedAt: activityRange } : {}),
+        },
         select: { lessonId: true, lesson: { select: { courseId: true } } },
       }),
       db.membership.count({ where: { tenantId, role: "STUDENT" } }),
-      buildStudentFeatures(db, { tenantId, courseId: courseId ?? null }),
+      buildStudentFeatures(db, {
+        tenantId,
+        courseId: courseId ?? null,
+        from: range?.from ?? null,
+        to: range?.to ?? null,
+      }),
     ]);
 
   const scoredAttempts = attempts.filter((attempt) => attempt.status !== "IN_PROGRESS" && attempt.maxScore > 0);
@@ -244,4 +279,65 @@ export async function getWorkspaceReport(
     learnerRows,
     attemptRows,
   };
+}
+
+/**
+ * Lightweight per-term aggregates. Uses the same activity dates as the main
+ * report so a term filter and the termly summary stay consistent.
+ */
+export async function getTermSummaries(
+  tenantId: string,
+  courseId: string | null | undefined,
+  terms: AcademicTerm[]
+): Promise<ReportTermRow[]> {
+  if (terms.length === 0) return [];
+
+  const [attempts, attendanceRecords] = await Promise.all([
+    db.attempt.findMany({
+      where: { tenantId, ...(courseId ? { assessment: { courseId } } : {}) },
+      select: {
+        studentId: true,
+        status: true,
+        score: true,
+        maxScore: true,
+        startedAt: true,
+        assessment: { select: { passScore: true } },
+      },
+    }),
+    db.attendanceRecord.findMany({
+      where: { session: { tenantId, ...(courseId ? { courseId } : {}) } },
+      select: { status: true, session: { select: { date: true } } },
+    }),
+  ]);
+
+  return terms.map((term) => {
+    const { from, to } = academicTermBounds(term);
+    const termAttempts = attempts.filter(
+      (attempt) => attempt.startedAt >= from && attempt.startedAt <= to
+    );
+    const scored = termAttempts.filter(
+      (attempt) => attempt.status !== "IN_PROGRESS" && attempt.maxScore > 0
+    );
+    const percentages = scored.map((attempt) => scorePercent(attempt.score, attempt.maxScore));
+    const passed = scored.filter(
+      (attempt) =>
+        scorePercent(attempt.score, attempt.maxScore) >= (attempt.assessment.passScore || 50)
+    ).length;
+    const records = attendanceRecords.filter(
+      (record) => record.session.date >= from && record.session.date <= to
+    );
+
+    return {
+      id: term.id,
+      name: term.name,
+      start: term.start,
+      end: term.end,
+      learners: new Set(termAttempts.map((attempt) => attempt.studentId)).size,
+      attempts: termAttempts.length,
+      scoredAttempts: scored.length,
+      averageScore: mean(percentages),
+      passRate: scored.length ? round((passed / scored.length) * 100) : 0,
+      attendanceRate: attendanceRate(records),
+    };
+  });
 }

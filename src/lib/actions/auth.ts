@@ -264,33 +264,6 @@ export async function signupAction(_prev: AuthState, formData: FormData): Promis
   redirect("/dashboard?welcome=1");
 }
 
-export async function demoLoginAction(formData: FormData) {
-  const role = String(formData.get("role") ?? "teacher");
-  const map: Record<string, string> = {
-    admin: "admin@nkanyezi.dev",
-    teacher: "teacher@northfield.edu",
-    student: "student@northfield.edu",
-    owner: "owner@northfield.edu",
-    solo: "maya@studiomath.io",
-  };
-  const email = map[role] ?? map.teacher;
-  const user = await db.user.findUnique({ where: { email } });
-  if (!user) redirect("/login?error=demo");
-
-  const membership = await db.membership.findFirst({
-    where: { userId: user.id },
-    orderBy: { createdAt: "asc" },
-  });
-  await createSession(user.id);
-  if (membership) {
-    const jar = await cookies();
-    jar.set(TENANT_COOKIE, membership.tenantId, cookieOptions);
-  }
-  // Platform admins also hold a demo membership, but their one-click login
-  // should open the cross-tenant admin area instead of a school dashboard.
-  redirect(role === "admin" ? "/admin/dashboard" : "/dashboard");
-}
-
 export async function logoutAction() {
   const session = await getSession();
   if (session) await audit({ actorId: session.user.id, action: "auth.logout" });

@@ -9,7 +9,6 @@ import {
   GraduationCap,
   Lock,
   Mail,
-  Sparkles,
   UserRound,
 } from "lucide-react";
 import {
@@ -204,40 +203,6 @@ export function LoginForm({
         <Link href="/signup" className="font-semibold text-brand-600 hover:underline">
           Create a workspace
         </Link>
-      </p>
-    </div>
-  );
-}
-
-export function DemoLogins({ demoAction }: { demoAction: (formData: FormData) => Promise<void> }) {
-  const accounts = [
-    { role: "admin", label: "Platform admin", email: "admin@nkanyezi.dev" },
-    { role: "owner", label: "School owner", email: "owner@northfield.edu" },
-    { role: "teacher", label: "Math teacher", email: "teacher@northfield.edu" },
-    { role: "student", label: "Student", email: "student@northfield.edu" },
-    { role: "solo", label: "Solo teacher", email: "maya@studiomath.io" },
-  ];
-  return (
-    <div className="mt-8 border-t border-slate-100 pt-5">
-      <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-        <Sparkles className="size-3.5" /> One-click demo
-      </p>
-      <div className="grid grid-cols-2 gap-2">
-        {accounts.map((a) => (
-          <form action={demoAction} key={a.role} className={a.role === "admin" ? "col-span-2" : undefined}>
-            <input type="hidden" name="role" value={a.role} />
-            <button
-              type="submit"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-brand-300 hover:bg-brand-50/50"
-            >
-              <span className="block text-xs font-semibold text-slate-800">{a.label}</span>
-              <span className="block truncate text-[10px] text-slate-400">{a.email}</span>
-            </button>
-          </form>
-        ))}
-      </div>
-      <p className="mt-2 text-center text-[10px] text-slate-400">
-        Demo password for all accounts: <span className="font-mono">Password123!</span>
       </p>
     </div>
   );

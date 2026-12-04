@@ -29,7 +29,6 @@ import { Logo } from "@/components/Logo";
 import { Marquee } from "@/components/Marquee";
 import { MathText } from "@/components/MathText";
 import { Reveal } from "@/components/Reveal";
-import { demoLoginAction } from "@/lib/actions/auth";
 import { getFrontendContent } from "@/lib/frontend-content";
 import { DEFAULT_CURRENCY, priceFor } from "@/lib/plans";
 import { getPlanList } from "@/lib/plan-catalog";
@@ -586,47 +585,42 @@ export default async function LandingPage({
                 <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
                   {home.demo.body}
                 </p>
-                <div className="mt-5 rounded-xl bg-slate-50 p-4 font-mono text-[11px] leading-6 text-slate-600">
-                  <p>
-                    admin@nkanyezi.dev <span className="text-slate-400">· platform admin</span>
-                  </p>
-                  <p>
-                    owner@northfield.edu <span className="text-slate-400">· school owner</span>
-                  </p>
-                  <p>
-                    teacher@northfield.edu <span className="text-slate-400">· teacher</span>
-                  </p>
-                  <p>
-                    student@northfield.edu <span className="text-slate-400">· student</span>
-                  </p>
-                  <p className="mt-2 text-slate-400">password: Password123!</p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <Link href="/login" className="btn-primary btn-sm">
+                    Sign in <ArrowRight className="size-3.5" />
+                  </Link>
+                  <Link href="/signup" className="btn-secondary btn-sm">
+                    Create a workspace
+                  </Link>
                 </div>
+                <p className="mt-3 text-[11px] text-slate-400">
+                  Use your workspace account to explore with live data, or ask an administrator for
+                  access.
+                </p>
               </div>
               <div className="border-t border-slate-100 bg-slate-50/60 p-7 sm:p-10 lg:border-t-0 lg:border-l">
                 <p className="mb-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                  Choose a role
+                  What you can explore
                 </p>
                 <div className="space-y-2">
                   {[
-                    { role: "admin", label: "Platform admin", desc: "All tenants, plans & audit", icon: Globe2 },
-                    { role: "owner", label: "School owner", desc: "Full admin, billing & audit", icon: ShieldCheck },
-                    { role: "teacher", label: "Teacher", desc: "Builder, gradebook & grading", icon: GraduationCap },
-                    { role: "student", label: "Student", desc: "Courses, quizzes & results", icon: Users },
-                    { role: "solo", label: "Solo teacher", desc: "Second tenant · own brand", icon: Sparkles },
+                    { label: "Isolated workspaces", desc: "Every school, team and teacher gets private data", icon: ShieldCheck },
+                    { label: "Role-aware dashboards", desc: "Owners, teachers and learners see what they need", icon: GraduationCap },
+                    { label: "Live analytics", desc: "Attendance, grading and success outlook together", icon: Users },
+                    { label: "Your brand everywhere", desc: "Logo, colours and messaging stay yours", icon: Globe2 },
                   ].map((d) => (
-                    <form action={demoLoginAction} key={d.role}>
-                      <input type="hidden" name="role" value={d.role} />
-                      <button className="group flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-brand-300 hover:bg-brand-50/40">
-                        <span className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-brand-100 group-hover:text-brand-700">
-                          <d.icon className="size-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-semibold text-slate-900">{d.label}</span>
-                          <span className="block text-[10px] text-slate-400">{d.desc}</span>
-                        </span>
-                        <ArrowRight className="size-3.5 text-slate-300 group-hover:text-brand-600" />
-                      </button>
-                    </form>
+                    <div
+                      key={d.label}
+                      className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                    >
+                      <span className="flex size-9 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                        <d.icon className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-semibold text-slate-900">{d.label}</span>
+                        <span className="block text-[10px] text-slate-400">{d.desc}</span>
+                      </span>
+                    </div>
                   ))}
                 </div>
               </div>

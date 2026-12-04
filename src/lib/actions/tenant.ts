@@ -17,6 +17,7 @@ import {
   withWorkspaceSmtp,
   type WorkspaceSmtpSettings,
 } from "@/lib/tenant-settings";
+import { withAcademicTerms, type AcademicTerm } from "@/lib/terms";
 import { randomSuffix, slugify } from "@/lib/utils";
 import { DEFAULT_CURRENCY, currencyFor, priceFor } from "@/lib/plans";
 import { getBillingSettings } from "@/lib/billing-config";
@@ -86,6 +87,45 @@ export async function updateWorkspaceAction(formData: FormData) {
   await audit({ tenantId: ctx.tenant.id, actorId: ctx.user.id, action: "workspace.updated" });
   revalidatePath("/dashboard", "layout");
   redirect("/dashboard/settings?saved=1");
+}
+
+export async function updateAcademicTermsAction(formData: FormData) {
+  const ctx = await requireTenant("ADMIN");
+  const names = formData.getAll("termName").map((value) => String(value).trim());
+  const starts = formData.getAll("termStart").map((value) => String(value).trim());
+  const ends = formData.getAll("termEnd").map((value) => String(value).trim());
+  const ids = formData.getAll("termId").map((value) => String(value).trim());
+  const validDate = (value: string) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+
+  const terms: AcademicTerm[] = [];
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index] ?? "";
+    const start = starts[index] ?? "";
+    const end = ends[index] ?? "";
+    if (!name && !start && !end) continue;
+    if (!name || !validDate(start) || !validDate(end) || start > end) {
+      redirect("/dashboard/settings?error=Check+each+term+name+and+date+range");
+    }
+    terms.push({
+      id: ids[index] || `term-${index + 1}`,
+      name: name.slice(0, 60),
+      start,
+      end,
+    });
+  }
+
+  if (terms.length === 0) {
+    redirect("/dashboard/settings?error=Add+at+least+one+academic+term");
+  }
+
+  await db.tenant.update({
+    where: { id: ctx.tenant.id },
+    data: { settings: withAcademicTerms(ctx.tenant.settings, terms) },
+  });
+  await audit({ tenantId: ctx.tenant.id, actorId: ctx.user.id, action: "workspace.terms_updated" });
+  revalidatePath("/dashboard", "layout");
+  redirect("/dashboard/settings?saved=terms");
 }
 
 export async function updateWorkspaceEmailAction(formData: FormData) {

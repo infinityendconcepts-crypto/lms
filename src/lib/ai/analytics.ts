@@ -101,9 +101,18 @@ function dayKey(date: Date) {
  */
 export async function buildStudentFeatures(
   db: PrismaClient,
-  opts: { tenantId: string; courseId?: string | null; studentIds?: string[] }
+  opts: {
+    tenantId: string;
+    courseId?: string | null;
+    studentIds?: string[];
+    /** Optional activity window, used for term-scoped reporting. */
+    from?: Date | null;
+    to?: Date | null;
+  }
 ): Promise<StudentFeatures[]> {
   const { tenantId, courseId } = opts;
+  const activityRange =
+    opts.from && opts.to ? { gte: opts.from, lte: opts.to } : undefined;
 
   const memberships = await db.membership.findMany({
     where: {
@@ -147,7 +156,11 @@ export async function buildStudentFeatures(
       select: { userId: true, courseId: true },
     }),
     db.attendanceSession.findMany({
-      where: { tenantId, courseId: { in: courseIds } },
+      where: {
+        tenantId,
+        courseId: { in: courseIds },
+        ...(activityRange ? { date: activityRange } : {}),
+      },
       select: {
         id: true,
         courseId: true,
@@ -164,6 +177,7 @@ export async function buildStudentFeatures(
         tenantId,
         studentId: { in: studentIds },
         assessment: { courseId: { in: courseIds } },
+        ...(activityRange ? { startedAt: activityRange } : {}),
       },
       select: {
         studentId: true,
@@ -178,7 +192,11 @@ export async function buildStudentFeatures(
       orderBy: { startedAt: "asc" },
     }),
     db.lessonCompletion.findMany({
-      where: { userId: { in: studentIds }, lesson: { courseId: { in: courseIds } } },
+      where: {
+        userId: { in: studentIds },
+        lesson: { courseId: { in: courseIds } },
+        ...(activityRange ? { completedAt: activityRange } : {}),
+      },
       select: { userId: true, lessonId: true, completedAt: true },
     }),
   ]);
