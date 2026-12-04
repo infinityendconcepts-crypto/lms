@@ -577,13 +577,14 @@ export default async function LandingPage({
             <div className="grid lg:grid-cols-[1.1fr_0.9fr]">
               <div className="p-7 sm:p-10">
                 <p className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-semibold text-brand-700">
-                  <Sparkles className="size-3.5" /> {home.demo.eyebrow}
+                  <Sparkles className="size-3.5" /> {home.demo.eyebrow || "Live demo"}
                 </p>
                 <h2 className="mt-4 text-3xl font-bold tracking-tight">
-                  {home.demo.title}
+                  {home.demo.title || "Explore a real Nkanyezi workspace."}
                 </h2>
                 <p className="mt-3 max-w-md text-sm leading-6 text-slate-600">
-                  {home.demo.body}
+                  {home.demo.body ||
+                    "Sign in with your workspace account to see the dashboards, grading tools and analytics your team uses every day."}
                 </p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   <Link href="/login" className="btn-primary btn-sm">
@@ -594,8 +595,7 @@ export default async function LandingPage({
                   </Link>
                 </div>
                 <p className="mt-3 text-[11px] text-slate-400">
-                  Use your workspace account to explore with live data, or ask an administrator for
-                  access.
+                  Need access? Ask your workspace administrator to invite you.
                 </p>
               </div>
               <div className="border-t border-slate-100 bg-slate-50/60 p-7 sm:p-10 lg:border-t-0 lg:border-l">
