@@ -17,6 +17,7 @@ import {
   verifyTextChallenge,
 } from "@/lib/auth";
 import { hashPassword, newToken, tokenHash, verifyPassword } from "@/lib/password";
+import { isDemoAccount } from "@/lib/demo-accounts";
 import { audit } from "@/lib/audit";
 import { appUrl, sendEmail } from "@/lib/email";
 import { DEFAULT_CURRENCY, priceFor } from "@/lib/plans";
@@ -57,6 +58,26 @@ function generateOtp() {
   return String(randomInt(100000, 1000000));
 }
 
+/** Create the session, select the first active workspace and redirect after login. */
+async function completeLogin(userId: string, next: string, demo = false): Promise<never> {
+  const first = await db.membership.findFirst({
+    where: { userId, status: "ACTIVE" },
+    orderBy: { createdAt: "asc" },
+  });
+  await createSession(userId);
+  if (first) {
+    const jar = await cookies();
+    jar.set(TENANT_COOKIE, first.tenantId, cookieOptions);
+  }
+  await audit({
+    actorId: userId,
+    tenantId: first?.tenantId,
+    action: "auth.login",
+    meta: demo ? { demo: true } : undefined,
+  });
+  redirect(next || (first ? "/dashboard" : "/admin/dashboard"));
+}
+
 export async function loginAction(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
@@ -80,6 +101,12 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   if (!user || !ok) {
     await audit({ action: "auth.login_failed", target: email });
     return { error: "Those credentials don't match. Try again." };
+  }
+
+  // Seeded demo accounts sign in with their password alone; all other accounts
+  // still complete the emailed one-time code challenge below.
+  if (isDemoAccount(user.email)) {
+    return await completeLogin(user.id, next, true);
   }
 
   const otp = generateOtp();
@@ -145,19 +172,7 @@ export async function verifyLoginOtpAction(_prev: AuthState, formData: FormData)
   }
 
   await db.loginChallenge.update({ where: { id: record.id }, data: { consumedAt: new Date() } });
-
-  const first = await db.membership.findFirst({
-    where: { userId: record.userId, status: "ACTIVE" },
-    orderBy: { createdAt: "asc" },
-  });
-  await createSession(record.userId);
-  if (first) {
-    const jar = await cookies();
-    jar.set(TENANT_COOKIE, first.tenantId, cookieOptions);
-  }
-  await audit({ actorId: record.userId, tenantId: first?.tenantId, action: "auth.login" });
-
-  redirect(record.nextPath || (first ? "/dashboard" : "/admin/dashboard"));
+  return await completeLogin(record.userId, record.nextPath || "");
 }
 
 export async function signupAction(_prev: AuthState, formData: FormData): Promise<AuthState> {

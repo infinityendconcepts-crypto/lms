@@ -195,6 +195,9 @@ export function LoginForm({
           <SubmitButton className="w-full" pendingText="Checking credentials…">
             Sign in <ArrowRight className="size-4" />
           </SubmitButton>
+          <p className="text-center text-[11px] text-slate-400">
+            Demo accounts sign in directly without an email code.
+          </p>
         </form>
       )}
 

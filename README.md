@@ -18,8 +18,8 @@ Open <http://localhost:3000>.
 
 ### Demo accounts
 
-All demo users share the password `Password123!`. Sign in with the email below and the one-time
-code sent to the configured email outbox; platform admins land on `/admin`.
+All demo users share the password `Password123!` and sign in directly without an OTP email code.
+All other accounts still complete the emailed one-time code; platform admins land on `/admin`.
 
 | Role | Email |
 | --- | --- |
