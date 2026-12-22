@@ -99,6 +99,28 @@ export function academicTermBounds(term: AcademicTerm): { from: Date; to: Date }
   };
 }
 
+/** Shift a date-only value by whole years while staying on the same calendar day. */
+function shiftDateOnly(value: string, years: number): string {
+  const date = new Date(`${value}T12:00:00.000Z`);
+  date.setUTCFullYear(date.getUTCFullYear() + years);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Copy a term forward by whole years. The name is kept so schools can reuse
+ * familiar labels, while the id gains the target start year to stay unique
+ * when both the old and new term remain configured.
+ */
+export function shiftAcademicTerm(term: AcademicTerm, years = 1): AcademicTerm {
+  const start = shiftDateOnly(term.start, years);
+  return {
+    id: `${term.id}-${start.slice(0, 4)}`,
+    name: term.name,
+    start,
+    end: shiftDateOnly(term.end, years),
+  };
+}
+
 /** A date-only value rendered safely in any server timezone. */
 export function formatAcademicTermDate(value: string): string {
   const date = new Date(`${value}T12:00:00.000Z`);

@@ -322,6 +322,16 @@ export function sanitizeBlocksForSave(
   );
 }
 
+/** Event used by the OCR import dialog to insert blocks into the open builder. */
+export const LESSON_INSERT_BLOCKS_EVENT = "nkanyezi:insert-lesson-blocks";
+
+export function insertLessonBlocks(blocks: LessonBlock[]) {
+  if (typeof window === "undefined" || !blocks.length) return;
+  window.dispatchEvent(
+    new CustomEvent(LESSON_INSERT_BLOCKS_EVENT, { detail: { blocks } })
+  );
+}
+
 export function blockSummary(block: LessonBlock): string {
   switch (block.type) {
     case "text":

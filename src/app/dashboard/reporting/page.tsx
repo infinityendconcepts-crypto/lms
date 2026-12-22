@@ -8,11 +8,13 @@ import {
   Download,
   FileBarChart,
   GraduationCap,
+  Mail,
   Users,
 } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireTenant } from "@/lib/tenant";
+import { canAdmin, requireTenant } from "@/lib/tenant";
 import { getTermSummaries, getWorkspaceReport } from "@/lib/reporting";
+import { emailReportSummaryAction } from "@/lib/actions/reporting";
 import { RISK_BANDS, RISK_META } from "@/lib/ai/format";
 import {
   academicTermBounds,
@@ -22,7 +24,14 @@ import {
 } from "@/lib/terms";
 import { Badge, EmptyState, PageHeader, Stat, StatusBadge } from "@/components/ui";
 import { ChartExportButton } from "@/components/ChartExport";
-import { BarChart, ChartCard, HorizontalBarChart, ScoreDistributionChart } from "@/components/charts";
+import { SubmitButton } from "@/components/SubmitButton";
+import {
+  BarChart,
+  ChartCard,
+  HorizontalBarChart,
+  ScoreDistributionChart,
+  TrendChart,
+} from "@/components/charts";
 import { formatDate } from "@/lib/utils";
 
 export const metadata = { title: "Reporting" };
@@ -52,10 +61,11 @@ function SegmentedBar({ segments }: { segments: Segment[] }) {
 export default async function ReportingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string; term?: string; error?: string }>;
+  searchParams: Promise<{ course?: string; term?: string; error?: string; emailed?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireTenant("TEACHER");
+  const admin = canAdmin(ctx.role);
 
   const courseOptions = await db.course.findMany({
     where: { tenantId: ctx.tenant.id },
@@ -74,6 +84,9 @@ export default async function ReportingPage({
     ),
     getTermSummaries(ctx.tenant.id, selectedCourse, terms),
   ]);
+  const trendTerms = termSummaries
+    .slice()
+    .sort((a, b) => a.start.localeCompare(b.start));
   const exportParams = new URLSearchParams();
   if (selectedCourse) exportParams.set("course", selectedCourse);
   if (selectedTerm) exportParams.set("term", selectedTerm.id);
@@ -118,6 +131,20 @@ export default async function ReportingPage({
             <a href={`/api/reporting/export?type=attempts${exportQuery}`} className="btn-secondary btn-sm">
               <Download className="size-3.5" /> Attempts CSV
             </a>
+            {admin && (
+              <form action={emailReportSummaryAction}>
+                <input type="hidden" name="course" value={selectedCourse ?? ""} />
+                <input type="hidden" name="term" value={selectedTerm?.id ?? ""} />
+                <SubmitButton
+                  variant="secondary"
+                  className="btn-sm"
+                  pendingText="Sending…"
+                  confirm={`Email this report summary to ${ctx.user.email}?`}
+                >
+                  <Mail className="size-3.5" /> Email summary
+                </SubmitButton>
+              </form>
+            )}
           </div>
         }
       />
@@ -125,6 +152,12 @@ export default async function ReportingPage({
       {sp.error && (
         <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {sp.error}
+        </div>
+      )}
+
+      {sp.emailed && (
+        <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+          Report summary emailed to {ctx.user.email}. Check your inbox or the email outbox.
         </div>
       )}
 
@@ -312,6 +345,55 @@ export default async function ReportingPage({
           </div>
         </section>
       </div>
+
+      <ChartCard
+        className="mt-5"
+        title="Term-over-term trend"
+        subtitle="Average score, pass rate and attendance across configured academic terms"
+        action={
+          <ChartExportButton
+            filename={`${scopeLabel}-term-trend`}
+            rows={trendTerms.map((term) => ({
+              term: term.name,
+              start: term.start,
+              end: term.end,
+              learners: term.learners,
+              attempts: term.attempts,
+              average_score: term.averageScore,
+              pass_rate: term.passRate,
+              attendance_rate: term.attendanceRate,
+            }))}
+          />
+        }
+      >
+        {termSummaries.length === 0 ? (
+          <EmptyState
+            title="No academic terms configured"
+            description="Add terms under Settings → Workspace to chart performance over time."
+          />
+        ) : (
+          <TrendChart
+            labels={trendTerms.map((term) => term.name)}
+            series={[
+              {
+                label: "Average score",
+                color: "#4f46e5",
+                values: trendTerms.map((term) => term.averageScore),
+              },
+              {
+                label: "Pass rate",
+                color: "#10b981",
+                values: trendTerms.map((term) => term.passRate),
+              },
+              {
+                label: "Attendance",
+                color: "#f59e0b",
+                values: trendTerms.map((term) => term.attendanceRate),
+              },
+            ]}
+          />
+        )}
+      </ChartCard>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <ChartCard
@@ -591,7 +673,12 @@ export default async function ReportingPage({
                 {report.learnerRows.map((row) => (
                   <tr key={row.id}>
                     <td>
-                      <Link href={`/dashboard/students/${row.id}`} className="font-semibold text-slate-800 hover:text-brand-600">
+                      <Link
+                        href={`/dashboard/students/${row.id}${
+                          selectedTerm ? `?term=${selectedTerm.id}` : ""
+                        }`}
+                        className="font-semibold text-slate-800 hover:text-brand-600"
+                      >
                         {row.name}
                       </Link>
                       <p className="text-[10px] text-slate-400">{row.email}</p>

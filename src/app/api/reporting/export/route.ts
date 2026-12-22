@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getSession, TENANT_COOKIE } from "@/lib/auth";
 import { atLeast } from "@/lib/tenant";
 import { getWorkspaceReport } from "@/lib/reporting";
+import { reportTermMetadata } from "@/lib/report-summary";
 import {
   academicTermBounds,
   parseAcademicTerms,
@@ -49,11 +50,16 @@ export async function GET(request: Request) {
   const scope = [term ? term.name.toLowerCase().replace(/\s+/g, "-") : null, course ? "course" : "workspace"]
     .filter(Boolean)
     .join("-");
+  // Preserve the existing all-time CSV shape; add term metadata columns only
+  // when the export is actually scoped to a term.
+  const termMeta = reportTermMetadata(term);
+  const termHeaders = term ? ["Term", "Term start", "Term end"] : [];
+  const termValues = term ? [termMeta.name, termMeta.start, termMeta.end] : [];
   let rows: (string | number | null | undefined)[][];
 
   if (type === "courses") {
     rows = [
-      ["Course", "Status", "Learners", "Assessments", "Attempts", "Average score (%)", "Pass rate (%)", "Attendance (%)", "Lesson completion (%)"],
+      ["Course", "Status", "Learners", "Assessments", "Attempts", "Average score (%)", "Pass rate (%)", "Attendance (%)", "Lesson completion (%)", ...termHeaders],
       ...report.courseRows.map((row) => [
         row.title,
         row.status,
@@ -64,11 +70,12 @@ export async function GET(request: Request) {
         row.passRate,
         row.attendanceRate,
         row.lessonCompletion,
+        ...termValues,
       ]),
     ];
   } else if (type === "learners") {
     rows = [
-      ["Learner", "Email", "Courses", "Scored attempts", "Average score (%)", "Attendance (%)", "Lesson completion (%)", "Success outlook (%)", "Risk band"],
+      ["Learner", "Email", "Courses", "Scored attempts", "Average score (%)", "Attendance (%)", "Lesson completion (%)", "Success outlook (%)", "Risk band", ...termHeaders],
       ...report.learnerRows.map((row) => [
         row.name,
         row.email,
@@ -79,11 +86,12 @@ export async function GET(request: Request) {
         row.lessonCompletion,
         row.successProbability,
         row.band,
+        ...termValues,
       ]),
     ];
   } else if (type === "attempts") {
     rows = [
-      ["Attempt ID", "Learner", "Email", "Course", "Assessment", "Status", "Score (%)", "Started", "Submitted"],
+      ["Attempt ID", "Learner", "Email", "Course", "Assessment", "Status", "Score (%)", "Started", "Submitted", ...termHeaders],
       ...report.attemptRows.map((row) => [
         row.id,
         row.studentName,
@@ -94,6 +102,7 @@ export async function GET(request: Request) {
         row.score,
         row.startedAt,
         row.submittedAt,
+        ...termValues,
       ]),
     ];
   } else {

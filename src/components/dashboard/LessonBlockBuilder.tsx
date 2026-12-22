@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import {
   LESSON_BLOCK_LABELS,
   LESSON_BLOCK_TYPES,
+  LESSON_INSERT_BLOCKS_EVENT,
   blockSummary,
   blocksToCodePadId,
   blocksToMarkdown,
@@ -121,6 +122,21 @@ export function LessonBlockBuilder({
   const [dragging, setDragging] = useState<Dragging | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [previewBlock, setPreviewBlock] = useState<LessonBlock | null>(null);
+  const [importedCount, setImportedCount] = useState(0);
+
+  useEffect(() => {
+    function onInsert(event: Event) {
+      const detail = (event as CustomEvent<{ blocks?: LessonBlock[] }>).detail;
+      const incoming = Array.isArray(detail?.blocks) ? detail.blocks : [];
+      if (!incoming.length) return;
+      const fresh = incoming.map(cloneWithNewIds);
+      setBlocks((current) => [...current, ...fresh]);
+      setExpandedId(fresh[0].id);
+      setImportedCount(fresh.length);
+    }
+    window.addEventListener(LESSON_INSERT_BLOCKS_EVENT, onInsert);
+    return () => window.removeEventListener(LESSON_INSERT_BLOCKS_EVENT, onInsert);
+  }, []);
 
   const markdown = blocksToMarkdown(blocks);
   const legacyMeetingUrl = blocksToMeetingUrl(blocks) ?? "";
@@ -603,6 +619,12 @@ export function LessonBlockBuilder({
               Drag a card into the lesson, or click to add it at the end. Drag the handle on a block
               to reorder.
             </p>
+            {importedCount > 0 && (
+              <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                Added {importedCount} block{importedCount === 1 ? "" : "s"} from your scan — review
+                and save the lesson when ready.
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <details className="relative">

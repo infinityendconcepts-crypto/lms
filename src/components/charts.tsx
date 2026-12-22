@@ -133,6 +133,128 @@ export function HorizontalBarChart({
   );
 }
 
+export type TrendSeries = {
+  label: string;
+  /** Any CSS colour, used for the line and dots. */
+  color: string;
+  values: number[];
+};
+
+/**
+ * A lightweight multi-series line chart for ordered periods such as academic
+ * terms. Kept dependency-free like the other chart helpers.
+ */
+export function TrendChart({
+  labels,
+  series,
+  max = 100,
+  valueSuffix = "%",
+  height = 180,
+  empty = "No trend data to chart yet.",
+}: {
+  labels: string[];
+  series: TrendSeries[];
+  max?: number;
+  valueSuffix?: string;
+  height?: number;
+  empty?: string;
+}) {
+  const values = series.flatMap((item) => item.values);
+  if (!labels.length || !series.length || values.every((value) => !Number.isFinite(value) || value <= 0)) {
+    return <p className="text-sm text-slate-400">{empty}</p>;
+  }
+
+  const width = 560;
+  const padding = { top: 16, right: 16, bottom: 30, left: 34 };
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const ceiling = Math.max(max, ...values, 1);
+  const xFor = (index: number) =>
+    labels.length === 1
+      ? padding.left + plotWidth / 2
+      : padding.left + (index / (labels.length - 1)) * plotWidth;
+  const yFor = (value: number) =>
+    padding.top + plotHeight - (Math.max(0, Math.min(ceiling, value)) / ceiling) * plotHeight;
+  const gridLines = [0, 0.25, 0.5, 0.75, 1];
+
+  return (
+    <div>
+      <div className="overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full min-w-[420px]"
+          role="img"
+          aria-label="Trend across periods"
+        >
+          {gridLines.map((fraction) => {
+            const y = padding.top + plotHeight - fraction * plotHeight;
+            return (
+              <g key={fraction}>
+                <line
+                  x1={padding.left}
+                  x2={width - padding.right}
+                  y1={y}
+                  y2={y}
+                  className="stroke-slate-100"
+                  strokeWidth={1}
+                />
+                <text
+                  x={padding.left - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  className="fill-slate-400 text-[9px]"
+                >
+                  {Math.round(fraction * ceiling)}
+                  {valueSuffix}
+                </text>
+              </g>
+            );
+          })}
+          {labels.map((label, index) => (
+            <text
+              key={`${label}-${index}`}
+              x={xFor(index)}
+              y={height - 8}
+              textAnchor="middle"
+              className="fill-slate-500 text-[9px]"
+            >
+              {label.length > 12 ? `${label.slice(0, 12)}…` : label}
+            </text>
+          ))}
+          {series.map((item) => {
+            const points = item.values.map((value, index) => `${xFor(index)},${yFor(value)}`).join(" ");
+            return (
+              <g key={item.label}>
+                <polyline
+                  points={points}
+                  fill="none"
+                  stroke={item.color}
+                  strokeWidth={2.5}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+                {item.values.map((value, index) => (
+                  <circle key={index} cx={xFor(index)} cy={yFor(value)} r={3} fill={item.color}>
+                    <title>{`${labels[index] ?? ""} · ${item.label}: ${Math.round(value)}${valueSuffix}`}</title>
+                  </circle>
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-3 text-[10px] text-slate-500">
+        {series.map((item) => (
+          <span key={item.label} className="flex items-center gap-1.5">
+            <i className="h-1.5 w-3 rounded-full" style={{ backgroundColor: item.color }} />
+            {item.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function DonutChart({
   segments,
   size = 148,

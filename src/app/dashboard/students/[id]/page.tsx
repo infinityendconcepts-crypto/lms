@@ -49,6 +49,12 @@ import {
   sponsorshipStatus,
   toSponsorshipDateInput,
 } from "@/lib/sponsorship";
+import {
+  academicTermBounds,
+  academicTermLabel,
+  parseAcademicTerms,
+  resolveAcademicTerm,
+} from "@/lib/terms";
 import { formatDate, pct } from "@/lib/utils";
 
 export const metadata = { title: "Learner profile" };
@@ -78,11 +84,15 @@ export default async function StudentProfilePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; saved?: string; error?: string }>;
+  searchParams: Promise<{ tab?: string; saved?: string; error?: string; term?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
   const ctx = await requireTenant("TEACHER");
+  const terms = parseAcademicTerms(ctx.tenant.settings);
+  const selectedTerm = resolveAcademicTerm(terms, sp.term);
+  const termRange = selectedTerm ? academicTermBounds(selectedTerm) : null;
+  const termQuery = selectedTerm ? `&term=${encodeURIComponent(selectedTerm.id)}` : "";
 
   const student = await db.user.findFirst({
     where: {
@@ -97,7 +107,10 @@ export default async function StudentProfilePage({
         orderBy: { createdAt: "desc" },
       },
       attempts: {
-        where: { tenantId: ctx.tenant.id },
+        where: {
+          tenantId: ctx.tenant.id,
+          ...(termRange ? { startedAt: { gte: termRange.from, lte: termRange.to } } : {}),
+        },
         include: { assessment: { include: { course: true } } },
         orderBy: { startedAt: "desc" },
       },
@@ -129,7 +142,13 @@ export default async function StudentProfilePage({
     }),
     providerOptions(ctx.tenant.id),
     db.attendanceRecord.findMany({
-      where: { studentId: id, session: { tenantId: ctx.tenant.id } },
+      where: {
+        studentId: id,
+        session: {
+          tenantId: ctx.tenant.id,
+          ...(termRange ? { date: { gte: termRange.from, lte: termRange.to } } : {}),
+        },
+      },
       select: { status: true },
     }),
   ]);
@@ -210,21 +229,64 @@ export default async function StudentProfilePage({
           </span>
         }
         subtitle={
-          membership
-            ? `${membership.status === "ACTIVE" ? "Active learner" : "Suspended learner"} · joined ${formatDate(membership.createdAt)}`
-            : undefined
+          <>
+            {membership
+              ? `${membership.status === "ACTIVE" ? "Active learner" : "Suspended learner"} · joined ${formatDate(membership.createdAt)}`
+              : undefined}
+            {selectedTerm ? ` · ${selectedTerm.name}` : ""}
+          </>
         }
         actions={
           <>
             <Link href={`/dashboard/insights/${student.id}`} className="btn-secondary btn-sm">
               <Sparkles className="size-3.5" /> Success benchmark
             </Link>
-            <Link href={`/dashboard/gradebook`} className="btn-primary btn-sm">
+            <Link href={`/dashboard/gradebook${selectedTerm ? `?term=${selectedTerm.id}` : ""}`} className="btn-primary btn-sm">
               <GraduationCap className="size-3.5" /> Gradebook
             </Link>
           </>
         }
       />
+
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <div>
+          <p className="text-xs font-semibold text-slate-700">Performance context</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {selectedTerm
+              ? `${selectedTerm.name} · ${academicTermLabel(selectedTerm)}`
+              : "All time — choose a term to scope grades and attendance."}
+          </p>
+        </div>
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="tab" value={tab} />
+          <div>
+            <label className="label" htmlFor="student-term">
+              Term
+            </label>
+            <select
+              id="student-term"
+              name="term"
+              defaultValue={selectedTerm?.id ?? ""}
+              className="select w-52 sm:w-60"
+            >
+              <option value="">All time</option>
+              {terms.map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.name} · {academicTermLabel(term)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="btn-secondary btn-sm">
+            Apply
+          </button>
+          {selectedTerm && (
+            <Link href={`/dashboard/students/${student.id}?tab=${tab}`} className="btn-ghost btn-sm">
+              Clear
+            </Link>
+          )}
+        </form>
+      </div>
 
       {(sp.saved || sp.error) && (
         <div
@@ -275,16 +337,16 @@ export default async function StudentProfilePage({
         <Tabs
           current={`/dashboard/students/${student.id}?tab=${tab}`}
           items={[
-            { href: `/dashboard/students/${student.id}?tab=profile`, label: "Profile" },
+            { href: `/dashboard/students/${student.id}?tab=profile${termQuery}`, label: "Profile" },
             {
-              href: `/dashboard/students/${student.id}?tab=qualifications`,
+              href: `/dashboard/students/${student.id}?tab=qualifications${termQuery}`,
               label: "Qualifications",
               count: student.qualifications.length,
             },
-            { href: `/dashboard/students/${student.id}?tab=eligibility`, label: "Qualification checks", count: checks.length },
-            { href: `/dashboard/students/${student.id}?tab=placements`, label: "Pre-assessments", count: placementAttempts.length },
+            { href: `/dashboard/students/${student.id}?tab=eligibility${termQuery}`, label: "Qualification checks", count: checks.length },
+            { href: `/dashboard/students/${student.id}?tab=placements${termQuery}`, label: "Pre-assessments", count: placementAttempts.length },
             {
-              href: `/dashboard/students/${student.id}?tab=sponsorship`,
+              href: `/dashboard/students/${student.id}?tab=sponsorship${termQuery}`,
               label: "Sponsorship",
               count: profile?.sponsorshipType ? 1 : undefined,
             },

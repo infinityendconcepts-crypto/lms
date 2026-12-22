@@ -40,7 +40,7 @@ const TEXT_EXTENSIONS = new Set(["txt", "md", "csv", "json", "html", "htm", "svg
 export async function loadAttachmentText(attachmentId: string, tenantId: string) {
   const attachment = await db.attachment.findFirst({
     where: { id: attachmentId, tenantId },
-    select: { id: true, name: true, mimeType: true, storageKey: true },
+    select: { id: true, name: true, mimeType: true, storageKey: true, size: true },
   });
   if (!attachment) return null;
 
@@ -49,9 +49,22 @@ export async function loadAttachmentText(attachmentId: string, tenantId: string)
     attachment.mimeType.startsWith("text/") ||
     attachment.mimeType === "application/json" ||
     TEXT_EXTENSIONS.has(ext);
-  if (!textLike) return null;
 
   const bytes = await readFile(resolveStoragePath(attachment.storageKey));
+  if (!textLike) {
+    // Scanned PDFs and images can still feed AI draft generation via OCR.
+    const { isOcrSupported, extractOcr, OCR_MAX_BYTES } = await import("@/lib/ocr");
+    if (isOcrSupported(attachment.name) && bytes.byteLength <= OCR_MAX_BYTES) {
+      try {
+        const ocr = await extractOcr({ buffer: bytes, name: attachment.name, maxPages: 3 });
+        if (ocr.text.trim()) return { name: attachment.name, text: ocr.text };
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
   const slice = bytes.subarray(0, MAX_TEXT_BYTES);
   const text = slice
     .toString("utf8")

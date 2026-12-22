@@ -22,6 +22,7 @@ import { deleteAttachmentAction } from "@/lib/actions/course";
 import { Badge } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { LessonContentFields } from "@/components/dashboard/LessonContentFields";
+import { LessonOcrImport } from "@/components/dashboard/LessonOcrImport";
 import { LessonPreviewButton } from "@/components/dashboard/LessonPreviewButton";
 import { UploadField } from "@/components/UploadField";
 import { parseLessonBlocks } from "@/lib/lesson-blocks";
@@ -82,6 +83,15 @@ export default async function LessonEditorPage({
   });
   const selectedPrerequisites = new Set(parsePrerequisiteIds(lesson.prerequisiteIds));
   const siblingLessons = lesson.course.lessons.filter((item) => item.id !== lesson.id);
+  const ocrAttachments = await db.attachment.findMany({
+    where: {
+      tenantId: ctx.tenant.id,
+      OR: [{ lessonId: lesson.id }, { courseId: lesson.courseId, lessonId: null }],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, kind: true },
+    take: 50,
+  });
 
   return (
     <div>
@@ -112,6 +122,19 @@ export default async function LessonEditorPage({
           <Link href={`/learn/${lesson.courseId}/lessons/${lesson.id}`} className="btn-secondary btn-sm">
             <Eye className="size-3.5" /> Learner view
           </Link>
+          <LessonOcrImport
+            lessonId={lesson.id}
+            courseId={lesson.courseId}
+            attachments={ocrAttachments}
+          />
+          <a
+            href={`/api/lessons/${lesson.id}/export`}
+            className="btn-secondary btn-sm"
+            download
+            title="Download this lesson's blocks as portable JSON"
+          >
+            <Download className="size-3.5" /> Export JSON
+          </a>
         </div>
       </div>
 

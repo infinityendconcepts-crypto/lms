@@ -18,9 +18,8 @@ Open <http://localhost:3000>.
 
 ### Demo accounts
 
-All demo users share the password `Password123!`. The **one-click demo** buttons on the login
-page and landing page sign in as the first four roles below; the platform admin button opens
-`/admin` directly.
+All demo users share the password `Password123!`. Sign in with the email below and the one-time
+code sent to the configured email outbox; platform admins land on `/admin`.
 
 | Role | Email |
 | --- | --- |
@@ -32,6 +31,16 @@ page and landing page sign in as the first four roles below; the platform admin 
 | Solo teacher | `maya@studiomath.io` |
 
 Demo invite links: `/join/northfield-demo-invite` and `/join/studio-demo-invite`.
+
+### OCR lesson import
+
+Teachers can open a lesson and choose **Import from scan** to read a scanned PDF or image
+(PNG, JPG, WebP, BMP, GIF, TIFF; up to 12 MB, first 8 pages of a PDF) into editable lesson
+blocks. Extracted text can be reviewed before insertion, and image scans can also be added as a
+gallery block. English OCR runs on the server with `tesseract.js` and bundled language data;
+PDF page rendering additionally requires `poppler-utils` (`pdftoppm`) on the server
+(`sudo apt-get install -y poppler-utils` on Ubuntu). The extracted text also feeds AI content
+drafts when a scan is attached to a lesson.
 
 ### Workspace logos
 

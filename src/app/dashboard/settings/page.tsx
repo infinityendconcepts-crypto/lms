@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Bot,
   Building2,
-  CalendarDays,
   CheckCircle2,
   CreditCard,
   Inbox,
@@ -28,7 +27,6 @@ import {
   removeMemberAction,
   revokeInviteAction,
   testWorkspaceEmailAction,
-  updateAcademicTermsAction,
   updateWorkspaceAction,
   updateWorkspaceEmailAction,
 } from "@/lib/actions/tenant";
@@ -45,6 +43,7 @@ import { providerLabel } from "@/lib/ai/catalog";
 import { hasDedicatedAiSecret } from "@/lib/ai/crypto";
 import { listEnvProviders } from "@/lib/ai/providers";
 import { AiProviderForm } from "@/components/ai/AiProviderForm";
+import { AcademicTermsForm } from "@/components/dashboard/AcademicTermsForm";
 import { Avatar, Badge, EmptyState, PageHeader, Tabs } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { WorkspaceLogo } from "@/components/WorkspaceLogo";
@@ -596,71 +595,7 @@ export default async function SettingsPage({
             )}
           </div>
 
-          {admin && (
-          <form
-            action={updateAcademicTermsAction}
-            className="card-pad grid gap-4 lg:col-span-2"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <CalendarDays className="size-4 text-slate-400" /> Academic terms
-                </h2>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Optional. Define the terms used by reporting so you can summarise performance for a
-                  specific term while keeping all-time reporting available.
-                </p>
-              </div>
-              <Badge tone="slate">{academicTerms.length} configured</Badge>
-            </div>
-
-            <div className="grid gap-3">
-              <div className="hidden gap-3 px-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:grid sm:grid-cols-[1.4fr_1fr_1fr]">
-                <span>Term name</span>
-                <span>Start date</span>
-                <span>End date</span>
-              </div>
-              {[...academicTerms, ...Array.from({ length: 2 }, () => null)].map((term, index) => (
-                <div
-                  key={term?.id ?? `new-${index}`}
-                  className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3 sm:grid-cols-[1.4fr_1fr_1fr] sm:items-center sm:border-0 sm:bg-transparent sm:p-0"
-                >
-                  <input type="hidden" name="termId" value={term?.id ?? ""} />
-                  <input
-                    name="termName"
-                    defaultValue={term?.name ?? ""}
-                    placeholder={term ? "Term name" : "Add another term…"}
-                    maxLength={60}
-                    aria-label={`Term ${index + 1} name`}
-                    className="input"
-                  />
-                  <input
-                    name="termStart"
-                    type="date"
-                    defaultValue={term?.start ?? ""}
-                    aria-label={`Term ${index + 1} start date`}
-                    className="input"
-                  />
-                  <input
-                    name="termEnd"
-                    type="date"
-                    defaultValue={term?.end ?? ""}
-                    aria-label={`Term ${index + 1} end date`}
-                    className="input"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-              <p className="text-[10px] text-slate-400">
-                Clear every field in a row to remove that term. Reporting falls back to calendar
-                quarters until terms are saved.
-              </p>
-              <SubmitButton pendingText="Saving…">Save terms</SubmitButton>
-            </div>
-          </form>
-          )}
+          {admin && <AcademicTermsForm terms={academicTerms} />}
         </div>
       )}
 

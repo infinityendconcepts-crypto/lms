@@ -11,6 +11,12 @@ import {
 import { db } from "@/lib/db";
 import { requireTenant } from "@/lib/tenant";
 import { Avatar, Badge, EmptyState, PageHeader, Progress, Stat } from "@/components/ui";
+import {
+  academicTermBounds,
+  academicTermLabel,
+  parseAcademicTerms,
+  resolveAcademicTerm,
+} from "@/lib/terms";
 import { gradeLetter, pct } from "@/lib/utils";
 
 export const metadata = { title: "Gradebook" };
@@ -28,10 +34,14 @@ type AttemptRow = {
 export default async function GradebookPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string }>;
+  searchParams: Promise<{ course?: string; term?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireTenant("TEACHER");
+  const terms = parseAcademicTerms(ctx.tenant.settings);
+  const selectedTerm = resolveAcademicTerm(terms, sp.term);
+  const termRange = selectedTerm ? academicTermBounds(selectedTerm) : null;
+  const termQuery = selectedTerm ? `&term=${encodeURIComponent(selectedTerm.id)}` : "";
 
   const courses = await db.course.findMany({
     where: { tenantId: ctx.tenant.id },
@@ -49,7 +59,12 @@ export default async function GradebookPage({
             orderBy: { createdAt: "asc" },
             include: {
               attempts: {
-                where: { status: { in: ["SUBMITTED", "GRADED"] } },
+                where: {
+                  status: { in: ["SUBMITTED", "GRADED"] },
+                  ...(termRange
+                    ? { startedAt: { gte: termRange.from, lte: termRange.to } }
+                    : {}),
+                },
                 select: {
                   id: true,
                   assessmentId: true,
@@ -135,7 +150,11 @@ export default async function GradebookPage({
       <PageHeader
         eyebrow="Insight"
         title="Gradebook"
-        subtitle="A live matrix of learner performance. Latest submitted attempt counts for each assessment."
+        subtitle={`A live matrix of learner performance. Latest submitted attempt counts for each assessment.${
+          selectedTerm
+            ? ` Showing ${selectedTerm.name} (${academicTermLabel(selectedTerm)}).`
+            : " Showing all time."
+        }`}
         actions={
           <>
             <a href="/api/gradebook/export" className="btn-secondary btn-sm">
@@ -148,20 +167,51 @@ export default async function GradebookPage({
         }
       />
 
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        {courses.map((c) => (
-          <Link
-            key={c.id}
-            href={`/dashboard/gradebook?course=${c.id}`}
-            className={
-              c.id === course.id
-                ? "rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white"
-                : "chip hover:border-brand-300 hover:text-brand-700"
-            }
-          >
-            {c.title}
-          </Link>
-        ))}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {courses.map((c) => (
+            <Link
+              key={c.id}
+              href={`/dashboard/gradebook?course=${c.id}${termQuery}`}
+              className={
+                c.id === course.id
+                  ? "rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white"
+                  : "chip hover:border-brand-300 hover:text-brand-700"
+              }
+            >
+              {c.title}
+            </Link>
+          ))}
+        </div>
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="course" value={course.id} />
+          <div>
+            <label className="label" htmlFor="gradebook-term">
+              Term
+            </label>
+            <select
+              id="gradebook-term"
+              name="term"
+              defaultValue={selectedTerm?.id ?? ""}
+              className="select w-52 sm:w-60"
+            >
+              <option value="">All time</option>
+              {terms.map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.name} · {academicTermLabel(term)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="btn-secondary btn-sm">
+            Apply
+          </button>
+          {selectedTerm && (
+            <Link href={`/dashboard/gradebook?course=${course.id}`} className="btn-ghost btn-sm">
+              Clear
+            </Link>
+          )}
+        </form>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -172,9 +222,12 @@ export default async function GradebookPage({
       </div>
 
       <div className="mt-6 mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-slate-900">
+        <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
           {course.title}
-          <span className="ml-2 text-[11px] font-normal text-slate-400">
+          <Badge tone={selectedTerm ? "brand" : "slate"}>
+            {selectedTerm ? `${selectedTerm.name} · ${academicTermLabel(selectedTerm)}` : "All time"}
+          </Badge>
+          <span className="text-[11px] font-normal text-slate-400">
             {course.assessments.length} assessments · {rows.length} learners
           </span>
         </h2>

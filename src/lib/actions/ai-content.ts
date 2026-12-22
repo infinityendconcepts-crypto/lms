@@ -50,11 +50,15 @@ export async function generateContentDraftAction(input: {
       select: { id: true, name: true, mimeType: true },
       take: 25,
     });
-    const readable = candidates.find(
-      (file) =>
-        file.mimeType.startsWith("text/") ||
-        /\.(txt|md|csv|json|html?|svg|xml)$/i.test(file.name)
-    );
+    const readable =
+      candidates.find(
+        (file) =>
+          file.mimeType.startsWith("text/") ||
+          /\.(txt|md|csv|json|html?|svg|xml)$/i.test(file.name)
+      ) ??
+      candidates.find((file) =>
+        /\.(pdf|png|jpe?g|webp|bmp|gif|tiff?)$/i.test(file.name)
+      );
     attachmentId = readable?.id ?? null;
   }
 
