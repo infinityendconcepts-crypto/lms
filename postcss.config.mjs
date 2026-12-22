@@ -1,11 +1,6 @@
 const config = {
-  // Next's Turbopack build uses @tailwindcss/turbopack (see next.config.ts).
-  // The webpack dev fallback (used on platforms without Turbopack support) needs
-  // the PostCSS plugin so Tailwind utilities are still generated.
-  plugins:
-    process.env.TAILWIND_POSTCSS === "1"
-      ? { "@tailwindcss/postcss": {} }
-      : {},
+  // Tailwind utilities must be generated for every build mode (Turbopack and webpack).
+  plugins: { "@tailwindcss/postcss": {} },
 };
 
 export default config;
