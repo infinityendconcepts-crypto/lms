@@ -135,13 +135,36 @@ async function renderPdfPages(buffer: Buffer) {
   }
 }
 
-async function normalizeImage(buffer: Buffer) {
-  return sharp(buffer, { limitInputPixels: 40_000_000 })
+async function normalizeImage(buffer: Buffer): Promise<{ buffer: Buffer; lowResolution: boolean }> {
+  const base = sharp(buffer, { limitInputPixels: 40_000_000 })
     .rotate()
     .flatten({ background: "#ffffff" })
+    .grayscale();
+  const meta = await base.metadata();
+  const width = meta.width ?? 0;
+  // Small screenshots and formula sheets lose superscripts and fine math glyphs
+  // unless they are enlarged before Tesseract sees them.
+  if (width > 0 && width < 1600) {
+    const scale = Math.min(3.5, 1600 / width);
+    const enlarged = await base
+      .resize({
+        width: Math.round(width * scale),
+        height: meta.height ? Math.round(meta.height * scale) : undefined,
+        kernel: "lanczos3",
+      })
+      .normalise()
+      .sharpen({ sigma: 1 })
+      .png({ compressionLevel: 6 })
+      .toBuffer();
+    return { buffer: enlarged, lowResolution: width < 900 };
+  }
+  const normalized = await base
     .resize({ width: 2200, height: 2200, fit: "inside", withoutEnlargement: true })
+    .normalise()
+    .sharpen({ sigma: 0.8 })
     .png({ compressionLevel: 6 })
     .toBuffer();
+  return { buffer: normalized, lowResolution: false };
 }
 
 function cleanLine(line: string) {
@@ -190,6 +213,7 @@ async function createOcrWorker(options: { maxPages?: number } = {}) {
     cacheMethod: "write",
     logger: () => {},
   });
+  await worker.setParameters({ preserve_interword_spaces: "1" });
   return { worker, maxPages: options.maxPages ?? OCR_MAX_PAGES };
 }
 
@@ -214,7 +238,11 @@ export async function extractOcr(input: {
       warnings.push(`Only the first ${maxPages} pages were scanned.`);
     }
   } else {
-    images = [await normalizeImage(input.buffer)];
+    const normalized = await normalizeImage(input.buffer);
+    images = [normalized.buffer];
+    if (normalized.lowResolution) {
+      warnings.push("Low-resolution image was enlarged; review superscripts and fractions before applying.");
+    }
   }
 
   const { worker } = await createOcrWorker({ maxPages });

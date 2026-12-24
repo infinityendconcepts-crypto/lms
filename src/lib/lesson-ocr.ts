@@ -97,7 +97,11 @@ const LEADING_PROSE =
 const PROSE_STOPWORD =
   /\b(?:for|with|and|is|are|was|were|of|the|by|from|we|then|that|this|when|where|into|over|under|between|given|let|substitute|using|since|because|therefore|thus|hence|which)\b/i;
 const MATH_FUNCTION =
-  /^(?:sin|cos|tan|log|ln|lim|sqrt|sum|int|prod|max|min|exp|abs|det|mod)$/i;
+  /^(?:sin|cos|tan|sec|cot|csc|cosec|cose|log|ln|lim|sqrt|sum|int|prod|max|min|exp|abs|det|mod)$/i;
+const TRIG_FUNCTION =
+  /\b(?:sin|cos|tan|sec|cot|csc|cosec|arcsin|arccos|arctan|sinh|cosh|tanh)\b/i;
+const TRIG_FUNCTION_GLOBAL =
+  /\b(?:sin|cos|tan|sec|cot|csc|cosec|arcsin|arccos|arctan|sinh|cosh|tanh)\b/gi;
 
 const MATH_COMMAND =
   /\\(?:frac|sqrt|int|sum|prod|lim|times|div|cdot|alpha|beta|theta|pi|leq|geq|neq|approx|to|pm|infty|sin|cos|tan|log|ln|exp)/;
@@ -145,6 +149,56 @@ export function splitMathEquations(raw: string): string[] {
     .filter((part) => part && (parts.length === 1 || looksLikeMath(part)));
 }
 
+/**
+ * Repair frequent Tesseract misreads of formula-sheet glyphs and superscripts,
+ * e.g. "ax® + bx + ¢=0" or "sin® A+cos® A=1".
+ */
+function cleanOcrMathGlyphs(raw: string) {
+  let value = raw
+    .replace(/^[<>{[|]+/, "")
+    .replace(/[¢€£]/g, "c")
+    .replace(/[—–−]/g, "-")
+    .replace(/\b3in\b|\$in\b|\bin(?=\s*2[0-9])/gi, "sin")
+    .replace(/\bsind\b/gi, "sin A")
+    .replace(/\bl(?=[-+])/g, "1")
+    // A radical sign is often read as "V"/"v" before a squared radicand.
+    .replace(/\b[Vv]([A-Za-z0-9\)]+[®’‘*?²'])\b/g, "\\sqrt{$1}")
+    // In the quadratic formula, "4ac" is often read as "dac" and "±" as "t".
+    .replace(/\bdac\b/g, "4ac")
+    .replace(/([A-Za-z0-9\)])t(?=\s*(?:\\sqrt|[√Vv][A-Za-z0-9]))/g, "$1 \\pm ")
+    // "=" is sometimes read as "w" between squared terms.
+    .replace(/\bw(?=[A-Za-z][®’‘*?²'])/g, "= ")
+    // Superscript-like glyphs read from ² or ⁿ (excluding "'" after "(" derivatives).
+    .replace(/([A-Za-z0-9\)])[®*?ªº](?=[\s+\-=\),.;:]|$)/g, "$1^{2}")
+    .replace(
+      /([A-Za-z]+)['’‘](?=\s+(?:[A-Z]|[+\-=])|[+\-=)]|$)/g,
+      "$1^{2}"
+    )
+    // In stacked fractions, "±" between repeated trig terms is read as "t"
+    // and the space after the first angle disappears ("tanAttan B").
+    .replace(/\b(tan|sin|cos)\s*([A-Z])\s*t(\1\s*[A-Z])/gi, "$1 $2 \\pm $3")
+    // "+" between a variable and a trig term is often read as "t" or "F".
+    .replace(/([A-Za-z\)])t(?=(?:sin|cos|tan|sec|cot|csc|cosec)\b)/gi, "$1 + ")
+    // Restore the space dropped before a multiple-angle digit ("cos2A", "sin24").
+    .replace(/(?<!\\)\b(sin|cos|tan|sec|cot|csc|cosec)(?=\d)/gi, "$1 ")
+    // "A" and "B" in trig formulae are frequently read as "4" or "8".
+    .replace(/(\b(?:sin|cos|tan|sec|cot|csc|cosec)\s*)24\b/gi, "$12A")
+    .replace(/(\b(?:sin|cos|tan|sec|cot|csc|cosec)(?:\^\{[^}]+\})?\s*)4\b/gi, "$1A")
+    .replace(/\}\s+4\s+(?=[A-Za-z])/g, "} + ")
+    .replace(/\(\s*([A-Z])\s*\+\s*8\s*\)/g, "($1 + B)");
+
+  // Separate glued trig operands ("Asin B", "2bccos A") and normalise to LaTeX commands.
+  value = value
+    .replace(/(?<=[A-Za-z0-9\)])(?<!\\)(sin|cos|tan|sec|cot|csc|cosec)\b/gi, " $1")
+    .replace(/(?<!\\)\b(?:cosec|cose)\b/gi, "\\csc")
+    .replace(/(?<!\\)\b(sin|cos|tan|sec|cot|csc)\b/gi, "\\$1")
+    .replace(/(\\(?:sin|cos|tan|sec|cot|csc))(?=[A-Za-z0-9])/g, "$1 ")
+    .replace(/([A-Za-z0-9\)])(\\(?:sin|cos|tan|sec|cot|csc))\b/g, "$1 $2")
+    .replace(/(\\(?:sin|cos|tan|sec|cot|csc)\s*)8([A-Z])\b/g, "$1$2")
+    .replace(/([A-Z\)])[tF](?=\s*\\(?:sin|cos|tan|sec|cot|csc))/g, "$1 +");
+  return value;
+}
+
 /** Convert unicode math characters and typical OCR artifacts into KaTeX-friendly LaTeX. */
 export function cleanMath(raw: string) {
   let value = restoreOcrSpacing(raw)
@@ -152,6 +206,7 @@ export function cleanMath(raw: string) {
     .replace(/^\$\$|\$\$$/g, "")
     .replace(/^\$|\$$/g, "")
     .trim();
+  value = cleanOcrMathGlyphs(value);
   value = value
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (run) => `^{${[...run].map((c) => SUPERSCRIPTS[c]).join("")}}`)
     .replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, (run) => `_{${[...run].map((c) => SUBSCRIPTS[c]).join("")}}`);
@@ -189,13 +244,19 @@ export function looksLikeMath(chunk: string) {
     MATH_SYMBOL.test(value) || /\b(sin|cos|tan|log|ln|lim|sqrt)\b/i.test(value);
 
   if (hasRelation && hasMathCue) {
-    // Equations such as "E = mc²", "y = mx + c", "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂"
+    // Equations such as "E = mc²", "y = mx + c", "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂",
+    // and trig identities such as "sin(A + B) = sin A cos B + cos A sin B".
+    const functions = value.match(TRIG_FUNCTION_GLOBAL)?.length ?? 0;
+    if (functions && words.length <= 8 && tokens.length + functions * 3 > words.length) {
+      return true;
+    }
     return words.length <= 3 || tokens.length > words.length * 1.5;
   }
   if (hasRelation && words.length <= 1) return true;
-  // Standalone expressions such as "a² + b²" or "√(b² - 4ac)" or "3 × 10⁸"
+  // Standalone expressions such as "a² + b²", "√(b² - 4ac)", "1 - tan² A".
   if (!hasRelation && hasMathCue) {
-    return tokens.length >= 2 && words.length <= 2 && tokens.length > words.length * 2;
+    if (tokens.length >= 2 && words.length <= 2 && tokens.length > words.length * 2) return true;
+    return Boolean(TRIG_FUNCTION.test(value)) && tokens.length >= 2 && words.length <= 2;
   }
   return false;
 }
@@ -242,11 +303,19 @@ function findMathSpan(clause: string): MathSpan | null {
     const cleaned = candidate.content.replace(LEADING_PROSE, "").trim();
     if (!cleaned) continue;
     const firstWord = cleaned.match(/^[A-Za-z]+/)?.[0] ?? "";
-    if (firstWord.length >= 3 && !MATH_FUNCTION.test(firstWord)) continue;
+    const mathPrefix = firstWord.match(/^(sin|cos|tan|sec|csc|cot|cose|log|ln|lim|sqrt)/i)?.[1] ?? "";
+    if (
+      firstWord.length >= 3 &&
+      !MATH_FUNCTION.test(firstWord) &&
+      !MATH_FUNCTION.test(firstWord.slice(0, -1)) &&
+      !mathPrefix
+    ) {
+      continue;
+    }
     const offset = candidate.content.indexOf(cleaned);
     const start = candidate.start + Math.max(0, offset);
     const content = cleaned.replace(/[.,;:!?]+$/, "").trim();
-    if (content && looksLikeMath(content)) {
+    if (content && looksLikeMath(cleanMath(content))) {
       return { start, end: start + content.length, content };
     }
   }
@@ -337,17 +406,9 @@ export function extractMathSegments(raw: string): OcrSegment[] {
     let buffer: string[] = [];
     let size = 0;
 
-    const flush = () => {
-      const joined = buffer.join("\n").trim();
-      buffer = [];
-      size = 0;
-      if (!joined) return;
-      const first = joined.split("\n")[0]?.trim() ?? "";
-      const isHeading = lines.length > 1 && isHeadingLine(first);
-      if (isHeading) {
-        pushText([formatHeading(first), joined.split("\n").slice(1).join("\n").trim()].filter(Boolean).join("\n\n"));
-      } else {
-        for (const segment of splitInlineMath(joined)) {
+    const addInlineMath = (content: string) => {
+      for (const line of content.split("\n")) {
+        for (const segment of splitInlineMath(line)) {
           if (segment.math) {
             for (const equation of splitMathEquations(segment.text)) {
               segments.push({ type: "math", content: equation, display: false });
@@ -356,6 +417,22 @@ export function extractMathSegments(raw: string): OcrSegment[] {
             pushText(segment.text);
           }
         }
+      }
+    };
+
+    const flush = () => {
+      const joined = buffer.join("\n").trim();
+      buffer = [];
+      size = 0;
+      if (!joined) return;
+      const parts = joined.split("\n");
+      const first = parts[0]?.trim() ?? "";
+      if (lines.length > 1 && isHeadingLine(first)) {
+        pushText(formatHeading(first));
+        const body = parts.slice(1).join("\n").trim();
+        if (body) addInlineMath(body);
+      } else {
+        addInlineMath(joined);
       }
     };
 
