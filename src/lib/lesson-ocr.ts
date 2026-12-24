@@ -81,9 +81,15 @@ const CHEMICAL_FORMULAS: [RegExp, string][] = [
   [/\bC6H12O6\b/g, "C_{6}H_{12}O_{6}"],
   [/\bH2SO4\b/g, "H_{2}SO_{4}"],
   [/\bCO2\b/g, "CO_{2}"],
+  [/\bH2O2\b/g, "H_{2}O_{2}"],
   [/\bH2O\b/g, "H_{2}O"],
   [/\bO2\b/g, "O_{2}"],
+  [/\bO3\b/g, "O_{3}"],
   [/\bN2\b/g, "N_{2}"],
+  [/\bSO2\b/g, "SO_{2}"],
+  [/\bNO2\b/g, "NO_{2}"],
+  [/\bNH3\b/g, "NH_{3}"],
+  [/\bCH4\b/g, "CH_{4}"],
 ];
 
 const LEADING_PROSE =
@@ -96,11 +102,14 @@ const MATH_FUNCTION =
 const MATH_COMMAND =
   /\\(?:frac|sqrt|int|sum|prod|lim|times|div|cdot|alpha|beta|theta|pi|leq|geq|neq|approx|to|pm|infty|sin|cos|tan|log|ln|exp)/;
 const RELATION = /[=≈≠≤≥≡∝→⇒]/;
+const RELATION_GLOBAL = /[=≈≠≤≥≡∝→⇒]/g;
 const MATH_SYMBOL =
   /[+\-*/^√∫∑∏±×÷≤≥≠≈→⇒∞⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉πθαβγΔΣΩμσλφω]/;
 const PROSE_WORD = /\b[A-Za-z]{3,}\b/g;
 const MATH_TOKEN =
   /[=≈≠≤≥≡∝→⇒+\-*/^√∫∑∏°⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉πθαβγΔΣΩμσλφω()[\]{},0-9]/g;
+// Tight scans sometimes join prose connectors directly onto digits ("mc2andy=...").
+const OCR_CONNECTOR = /(\d)(and|where|with|then|thus|hence|so|or|but)(?=[A-Za-z(])/g;
 
 export type OcrSegment =
   | { type: "text"; content: string }
@@ -116,9 +125,29 @@ function normalize(raw: string) {
     .trim();
 }
 
+/** Restore spaces lost when OCR joins a connector word to a trailing digit. */
+function restoreOcrSpacing(raw: string) {
+  return raw.replace(OCR_CONNECTOR, "$1 $2 ");
+}
+
+/**
+ * Split run-on OCR equations such as "E=mc2andy=ax2+bx+c" into individual,
+ * KaTeX-friendly equations.
+ */
+export function splitMathEquations(raw: string): string[] {
+  const spaced = restoreOcrSpacing(raw.trim().replace(/^\$\$|\$\$$/g, "").replace(/^\$|\$$/g, ""));
+  const parts =
+    (spaced.match(RELATION_GLOBAL)?.length ?? 0) > 1
+      ? spaced.split(/\s+(?:and|where|with|then|thus|hence|so|or|but)\s+/)
+      : [spaced];
+  return parts
+    .map((part) => cleanMath(part))
+    .filter((part) => part && (parts.length === 1 || looksLikeMath(part)));
+}
+
 /** Convert unicode math characters and typical OCR artifacts into KaTeX-friendly LaTeX. */
 export function cleanMath(raw: string) {
-  let value = raw
+  let value = restoreOcrSpacing(raw)
     .trim()
     .replace(/^\$\$|\$\$$/g, "")
     .replace(/^\$|\$$/g, "")
@@ -132,8 +161,8 @@ export function cleanMath(raw: string) {
   for (const [pattern, replacement] of SYMBOL_REPLACEMENTS) {
     value = value.replace(pattern, replacement);
   }
-  // OCR often drops the caret in x² / y³, leaving x2 / y3 inside an equation.
-  value = value.replace(/\b([A-Za-z\)])([23])\b/g, "$1^{$2}");
+  // OCR often drops the caret in x² / mc² / ax², leaving x2 / mc2 / ax2.
+  value = value.replace(/([A-Za-z\)])([23])\b/g, "$1^{$2}");
   // Coordinates such as (x2 - x1) are subscripts in the source material.
   value = value.replace(/\b([xy])([12])\b/g, "$1_{$2}");
   // Fractions such as (a + b)/(c + d) or a/b become proper LaTeX fractions.
@@ -320,7 +349,9 @@ export function extractMathSegments(raw: string): OcrSegment[] {
       } else {
         for (const segment of splitInlineMath(joined)) {
           if (segment.math) {
-            segments.push({ type: "math", content: segment.text, display: false });
+            for (const equation of splitMathEquations(segment.text)) {
+              segments.push({ type: "math", content: equation, display: false });
+            }
           } else {
             pushText(segment.text);
           }
@@ -335,8 +366,9 @@ export function extractMathSegments(raw: string): OcrSegment[] {
         flush();
       }
       if (mathLine) {
-        const content = cleanMath(mathLine);
-        if (content) segments.push({ type: "math", content, display: true });
+        for (const equation of splitMathEquations(mathLine)) {
+          segments.push({ type: "math", content: equation, display: true });
+        }
         continue;
       }
       buffer.push(line);
@@ -412,14 +444,18 @@ export function ocrToTextContent(
     for (const line of paragraph.split("\n")) {
       const display = displayMathInLine(line);
       if (display) {
-        const content = cleanMath(display);
-        if (!content) continue;
-        equations.push(content);
-        if (!options.equationsAsBlocks) lines.push(`$$\n${content}\n$$`);
+        for (const content of splitMathEquations(display)) {
+          equations.push(content);
+          if (!options.equationsAsBlocks) lines.push(`$$\n${content}\n$$`);
+        }
         continue;
       }
       const rendered = splitInlineMath(line)
-        .map((part) => (part.math ? `$${part.text}$` : part.text))
+        .map((part) =>
+          part.math
+            ? splitMathEquations(part.text).map((eq) => `$${eq}$`).join(" ")
+            : part.text
+        )
         .join("")
         .trim();
       if (rendered) lines.push(rendered);
