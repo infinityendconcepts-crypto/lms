@@ -34,11 +34,15 @@ Demo invite links: `/join/northfield-demo-invite` and `/join/studio-demo-invite`
 
 ### OCR lesson import
 
-Teachers can open a lesson and choose **Import from scan** to read a scanned PDF or image
-(PNG, JPG, WebP, BMP, GIF, TIFF; up to 12 MB, first 8 pages of a PDF) into editable lesson
-blocks. Extracted text can be reviewed before insertion, and image scans can also be added as a
-gallery block. English OCR runs on the server with `tesseract.js` and bundled language data;
-PDF page rendering additionally requires `poppler-utils` (`pdftoppm`) on the server
+OCR is an option on the **Text** block type in the lesson editor: click the **OCR** badge on the
+Text palette card, or choose **OCR / import text** in a Text block's toolbar. It can read a scanned
+PDF or image (PNG, JPG, WebP, BMP, GIF, TIFF; up to 12 MB, first 8 pages of a PDF), reuse an
+existing lesson/course attachment, or load a `.txt` / `.md` text file. Extracted text can be
+reviewed before it replaces or appends to the Text block, or inserted as new blocks. Recognised
+equations are converted to LaTeX (`$…$` inline, `$$…$$` displayed or separate Mathematics blocks),
+including powers, roots, fractions, Greek symbols and chemical formulas. Image scans can also be
+added as a gallery block. English OCR runs on the server with `tesseract.js` and bundled language
+data; PDF page rendering additionally requires `poppler-utils` (`pdftoppm`) on the server
 (`sudo apt-get install -y poppler-utils` on Ubuntu). The extracted text also feeds AI content
 drafts when a scan is attached to a lesson.
 

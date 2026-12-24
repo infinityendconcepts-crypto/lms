@@ -15,6 +15,7 @@ import {
   Link2,
   Plus,
   Presentation,
+  ScanText,
   Sigma,
   Trash2,
   Type,
@@ -26,6 +27,7 @@ import { OverlayModal } from "@/components/OverlayModal";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { UploadField } from "@/components/UploadField";
 import { TextBlockAssistant } from "@/components/ai/TextBlockAssistant";
+import { LessonOcrImport, type OcrApplyPayload } from "@/components/dashboard/LessonOcrImport";
 import { LessonBlocks } from "@/components/LessonBlocks";
 import { cn } from "@/lib/utils";
 import {
@@ -103,6 +105,7 @@ export function LessonBlockBuilder({
   courseId,
   lessonId,
   attachments = [],
+  ocrAttachments,
   providerOptions = [],
 }: {
   content?: string;
@@ -113,6 +116,7 @@ export function LessonBlockBuilder({
   courseId: string;
   lessonId: string;
   attachments?: { id: string; name: string; kind: string }[];
+  ocrAttachments?: { id: string; name: string; kind: string }[];
   providerOptions?: { value: string; label: string; detail?: string }[];
 }) {
   const [blocks, setBlocks] = useState<LessonBlock[]>(() =>
@@ -122,7 +126,8 @@ export function LessonBlockBuilder({
   const [dragging, setDragging] = useState<Dragging | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [previewBlock, setPreviewBlock] = useState<LessonBlock | null>(null);
-  const [importedCount, setImportedCount] = useState(0);
+  const [importStatus, setImportStatus] = useState("");
+  const [ocrTargetId, setOcrTargetId] = useState<string | null>(null);
 
   useEffect(() => {
     function onInsert(event: Event) {
@@ -132,7 +137,7 @@ export function LessonBlockBuilder({
       const fresh = incoming.map(cloneWithNewIds);
       setBlocks((current) => [...current, ...fresh]);
       setExpandedId(fresh[0].id);
-      setImportedCount(fresh.length);
+      setImportStatus(`Added ${fresh.length} block${fresh.length === 1 ? "" : "s"} from your scan.`);
     }
     window.addEventListener(LESSON_INSERT_BLOCKS_EVENT, onInsert);
     return () => window.removeEventListener(LESSON_INSERT_BLOCKS_EVENT, onInsert);
@@ -166,6 +171,58 @@ export function LessonBlockBuilder({
       return next;
     });
     setExpandedId(block.id);
+    return block;
+  }
+
+  function addTextBlockWithOcr() {
+    const block = addBlock("text");
+    setOcrTargetId(block.id);
+  }
+
+  function insertBlocksAfter(afterId: string, incoming: LessonBlock[]) {
+    if (!incoming.length) return 0;
+    const fresh = incoming.map(cloneWithNewIds);
+    setBlocks((current) => {
+      const index = current.findIndex((block) => block.id === afterId);
+      const next = [...current];
+      next.splice(index >= 0 ? index + 1 : next.length, 0, ...fresh);
+      return next;
+    });
+    return fresh.length;
+  }
+
+  function applyOcr(blockId: string, payload: OcrApplyPayload) {
+    if (payload.placement === "blocks") {
+      const count = insertBlocksAfter(blockId, payload.blocks);
+      setImportStatus(
+        `Added ${count} block${count === 1 ? "" : "s"} from ${payload.sourceName || "your file"}${
+          payload.equations.length ? ` · ${payload.equations.length} equation${payload.equations.length === 1 ? "" : "s"} recognised` : ""
+        }.`
+      );
+      return;
+    }
+
+    updateBlock(blockId, (item) => {
+      if (item.type !== "text") return item;
+      const content = payload.placement === "append" && item.content.trim()
+        ? `${item.content.trimEnd()}\n\n${payload.text}`
+        : payload.text;
+      return { ...item, content };
+    });
+    const mathBlocks: LessonBlock[] = payload.equations.map((content) => ({
+      id: createId(),
+      type: "math",
+      title: "Mathematics",
+      content,
+    }));
+    insertBlocksAfter(blockId, mathBlocks);
+    setImportStatus(
+      `Imported ${payload.sourceName || "your file"} into this Text block${
+        mathBlocks.length
+          ? ` · ${mathBlocks.length} displayed equation${mathBlocks.length === 1 ? "" : "s"} added as Mathematics blocks`
+          : ""
+      }.`
+    );
   }
 
   function removeBlock(id: string) {
@@ -233,7 +290,15 @@ export function LessonBlockBuilder({
       case "text":
         return (
           <div className="space-y-2">
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-1">
+              <button
+                type="button"
+                onClick={() => setOcrTargetId(block.id)}
+                className="btn-ghost btn-sm"
+                title="Use OCR on a scan or import a text file into this Text block, with equation recognition"
+              >
+                <ScanText className="size-3.5" /> OCR / import text
+              </button>
               <TextBlockAssistant
                 fieldName={`block-${block.id}-text`}
                 lessonId={lessonId}
@@ -619,10 +684,9 @@ export function LessonBlockBuilder({
               Drag a card into the lesson, or click to add it at the end. Drag the handle on a block
               to reorder.
             </p>
-            {importedCount > 0 && (
+            {importStatus && (
               <p className="mt-1 text-[11px] font-semibold text-emerald-700">
-                Added {importedCount} block{importedCount === 1 ? "" : "s"} from your scan — review
-                and save the lesson when ready.
+                {importStatus} Review and save the lesson when ready.
               </p>
             )}
           </div>
@@ -664,30 +728,41 @@ export function LessonBlockBuilder({
           {LESSON_BLOCK_TYPES.map((type) => {
             const Icon = BLOCK_ICONS[type];
             return (
-              <button
-                key={type}
-                type="button"
-                draggable
-                onDragStart={(event) => startDrag(event, { kind: "palette", type })}
-                onDragEnd={() => {
-                  setDragging(null);
-                  setDropIndex(null);
-                }}
-                onClick={() => addBlock(type)}
-                className="group flex flex-col items-start gap-1 rounded-xl border border-dashed border-slate-200 bg-white p-2 text-left transition hover:border-brand-300 hover:bg-brand-50/50"
-                title={`Drag or click to add ${LESSON_BLOCK_LABELS[type]}`}
-              >
-                <span
-                  className={cn(
-                    "flex size-7 items-center justify-center rounded-lg ring-1 ring-inset",
-                    BLOCK_TONES[type]
-                  )}
+              <div key={type} className="relative">
+                <button
+                  type="button"
+                  draggable
+                  onDragStart={(event) => startDrag(event, { kind: "palette", type })}
+                  onDragEnd={() => {
+                    setDragging(null);
+                    setDropIndex(null);
+                  }}
+                  onClick={() => addBlock(type)}
+                  className="group flex w-full flex-col items-start gap-1 rounded-xl border border-dashed border-slate-200 bg-white p-2 text-left transition hover:border-brand-300 hover:bg-brand-50/50"
+                  title={`Drag or click to add ${LESSON_BLOCK_LABELS[type]}`}
                 >
-                  <Icon className="size-3.5" />
-                </span>
-                <span className="text-[11px] font-bold text-slate-700">{LESSON_BLOCK_LABELS[type]}</span>
-                <span className="text-[9px] leading-3 text-slate-400">{BLOCK_HINTS[type]}</span>
-              </button>
+                  <span
+                    className={cn(
+                      "flex size-7 items-center justify-center rounded-lg ring-1 ring-inset",
+                      BLOCK_TONES[type]
+                    )}
+                  >
+                    <Icon className="size-3.5" />
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-700">{LESSON_BLOCK_LABELS[type]}</span>
+                  <span className="text-[9px] leading-3 text-slate-400">{BLOCK_HINTS[type]}</span>
+                </button>
+                {type === "text" && (
+                  <button
+                    type="button"
+                    onClick={addTextBlockWithOcr}
+                    className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded-md bg-brand-50 px-1.5 py-0.5 text-[9px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100 transition hover:bg-brand-100"
+                    title="Add a Text block and import from a scan or text file with OCR"
+                  >
+                    <ScanText className="size-2.5" /> OCR
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
@@ -843,6 +918,22 @@ export function LessonBlockBuilder({
         })}
         {renderDropZone(blocks.length)}
       </div>
+
+      <LessonOcrImport
+        lessonId={lessonId}
+        courseId={courseId}
+        attachments={ocrAttachments ?? attachments}
+        mode="text-block"
+        hideTrigger
+        open={Boolean(ocrTargetId)}
+        onOpenChange={(next) => {
+          if (!next) setOcrTargetId(null);
+        }}
+        onApply={(payload) => {
+          if (ocrTargetId) applyOcr(ocrTargetId, payload);
+          setOcrTargetId(null);
+        }}
+      />
 
       <OverlayModal
         open={Boolean(previewBlock)}

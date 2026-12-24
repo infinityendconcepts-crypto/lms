@@ -6,7 +6,7 @@ import { getSession, TENANT_COOKIE } from "@/lib/auth";
 import { atLeast } from "@/lib/tenant";
 import { audit } from "@/lib/audit";
 import { assertOcrFile, extractOcr, OCR_MAX_BYTES, ocrExtensionOf } from "@/lib/ocr";
-import { ocrToLessonBlocks } from "@/lib/lesson-ocr";
+import { ocrToLessonBlocks, ocrToTextContent } from "@/lib/lesson-ocr";
 import { createId, type LessonBlock } from "@/lib/lesson-blocks";
 import { resolveStoragePath, saveUpload } from "@/lib/storage";
 
@@ -133,6 +133,7 @@ export async function POST(
   try {
     const result = await extractOcr({ buffer, name });
     const blocks: LessonBlock[] = ocrToLessonBlocks(result.text);
+    const equations = ocrToTextContent(result.text, { equationsAsBlocks: true }).equations;
     if (
       includeScanImages &&
       savedAttachment &&
@@ -173,6 +174,7 @@ export async function POST(
       pages: result.pages,
       pageCount: result.pageCount,
       blocks,
+      equations,
       attachment: savedAttachment,
       warnings: result.warnings,
     });

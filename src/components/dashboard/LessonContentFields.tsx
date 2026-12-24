@@ -11,6 +11,7 @@ export function LessonContentFields({
   courseId,
   lessonId,
   attachments = [],
+  ocrAttachments,
   providerOptions = [],
 }: {
   content?: string;
@@ -21,6 +22,7 @@ export function LessonContentFields({
   courseId: string;
   lessonId: string;
   attachments?: { id: string; name: string; kind: string }[];
+  ocrAttachments?: { id: string; name: string; kind: string }[];
   providerOptions?: { value: string; label: string; detail?: string }[];
 }) {
   return (
@@ -33,6 +35,7 @@ export function LessonContentFields({
       courseId={courseId}
       lessonId={lessonId}
       attachments={attachments}
+      ocrAttachments={ocrAttachments}
       providerOptions={providerOptions}
     />
   );

@@ -22,7 +22,6 @@ import { deleteAttachmentAction } from "@/lib/actions/course";
 import { Badge } from "@/components/ui";
 import { SubmitButton } from "@/components/SubmitButton";
 import { LessonContentFields } from "@/components/dashboard/LessonContentFields";
-import { LessonOcrImport } from "@/components/dashboard/LessonOcrImport";
 import { LessonPreviewButton } from "@/components/dashboard/LessonPreviewButton";
 import { UploadField } from "@/components/UploadField";
 import { parseLessonBlocks } from "@/lib/lesson-blocks";
@@ -122,11 +121,6 @@ export default async function LessonEditorPage({
           <Link href={`/learn/${lesson.courseId}/lessons/${lesson.id}`} className="btn-secondary btn-sm">
             <Eye className="size-3.5" /> Learner view
           </Link>
-          <LessonOcrImport
-            lessonId={lesson.id}
-            courseId={lesson.courseId}
-            attachments={ocrAttachments}
-          />
           <a
             href={`/api/lessons/${lesson.id}/export`}
             className="btn-secondary btn-sm"
@@ -234,6 +228,7 @@ export default async function LessonEditorPage({
                   name: file.name,
                   kind: file.kind,
                 }))}
+                ocrAttachments={ocrAttachments}
                 providerOptions={aiProviders.map((option) => ({
                   value: option.value,
                   label: option.label,
